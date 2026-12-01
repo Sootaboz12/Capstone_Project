@@ -36,10 +36,12 @@ then run `npm ci`, `uv sync --locked`, and `npm run dev` directly. Start the API
 in a second terminal with `uv run --locked uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000`.
 Vite proxies standings, live games, replay data, and predictions to the API on port 8000.
 
-On the home page, choose a season, week, and matchup under **Past games**.
-Use **Previous play** and **Next play** to see model estimates for each replayable
-snap. Replay downloads the schedule and play-by-play data from nflverse and uses
-the saved model. It does not need PostgreSQL.
+On The Sunday Brief, choose a season, week, and matchup under **Past games**.
+Use **Snap** to choose any recorded pre-play situation, or step through the game
+with **Previous snap** and **Next snap**. Replay loads the schedule and
+play-by-play from nflverse without requiring PostgreSQL. The pre-play model
+provides the baseline, and the saved next-play model estimates win probability
+for run and pass. The two pass views share the pass estimate.
 
 The matchup predictor uses completed regular-season schedules from nflverse to
 compare each team's scoring, record, and home/away performance. Its projected

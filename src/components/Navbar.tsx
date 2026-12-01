@@ -8,7 +8,11 @@ const LINKS = [
   { to: '/about', label: 'About' },
 ]
 
-function Navbar() {
+interface NavbarProps {
+  isReplay?: boolean
+}
+
+function Navbar({ isReplay }: NavbarProps) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -18,9 +22,13 @@ function Navbar() {
           <ellipse cx="20" cy="20" rx="17" ry="12" className="navbar__mark-fill" />
           <path d="M6 20 H34 M14 15 V25 M20 13 V27 M26 15 V25" className="navbar__mark-lace" />
         </svg>
-        <span className="navbar__wordmark">
-          The Spread<span className="navbar__dot">.</span>
-        </span>
+        {isReplay ? (
+          <span className="navbar__brief-wordmark">The Spread.</span>
+        ) : (
+          <span className="navbar__wordmark">
+            The Spread<span className="navbar__dot">.</span>
+          </span>
+        )}
       </NavLink>
 
       <button
@@ -28,6 +36,7 @@ function Navbar() {
         className="navbar__toggle"
         aria-label="Toggle navigation menu"
         aria-expanded={open}
+        aria-controls="site-navigation"
         onClick={() => setOpen((v) => !v)}
       >
         <span />
@@ -35,7 +44,7 @@ function Navbar() {
         <span />
       </button>
 
-      <nav className={`navbar__links${open ? ' is-open' : ''}`}>
+      <nav id="site-navigation" className={`navbar__links${open ? ' is-open' : ''}`}>
         {LINKS.map((link) => (
           <NavLink
             key={link.to}
@@ -47,9 +56,11 @@ function Navbar() {
             {link.label}
           </NavLink>
         ))}
-        <NavLink to="/predictor" className="navbar__cta" onClick={() => setOpen(false)}>
-          Run a matchup
-        </NavLink>
+        {!isReplay && (
+          <NavLink to="/predictor" className="navbar__cta" onClick={() => setOpen(false)}>
+            Run a matchup
+          </NavLink>
+        )}
       </nav>
     </header>
   )
