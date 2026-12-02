@@ -143,7 +143,7 @@ monotonic_constraints = {
 
 def make_gb():
     return HistGradientBoostingClassifier(
-        max_iter=300, learning_rate=0.08, max_leaf_nodes=31, min_samples_leaf=100,
+        max_iter=125, learning_rate=0.05, max_leaf_nodes=31, min_samples_leaf=100,
         l2_regularization=1.0, early_stopping=False,
         monotonic_cst=monotonic_constraints,
         categorical_features="from_dtype",   # picks up the `play_type` category column
