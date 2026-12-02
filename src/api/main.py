@@ -11,7 +11,7 @@ import httpx
 import joblib
 import nflreadpy as nfl
 import polars as pl
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Depends
 from nflreadpy.config import get_config, update_config
 from nflreadpy.utils_date import get_current_season
 from pydantic import BaseModel, Field, ValidationError, computed_field
@@ -31,6 +31,8 @@ from db.database import get_engine
 from model.old_predict import predict_wp_dictionary
 from model.get_live_state import get_live_state
 from model.predict_play import PLAY_TYPES, predict_wp_by_play
+from api.auth import get_optional_user
+from api.save_prediction import save_prediction
 
 
 app = FastAPI()
@@ -86,10 +88,27 @@ def oldpredict(game_state : oldGameState):
 
 # manual user input prediction on model in next_play_model
 @app.post("/predict")
-def predict(game_state : GameState):
+def predict(game_state : GameState, user_id: str | None = Depends(get_optional_user)):
     game_dict = game_state.model_dump()
         
-    return predict_wp_by_play(model, game_dict).to_dict()
+    state = predict_wp_by_play(model, game_dict).to_dict()
+        
+    result = {
+        play: float(probability)
+        for play, probability in state.items()
+    }
+
+    if user_id is not None:
+        save_prediction(user_id, game_dict, result)
+        
+    print("Authenticated user:", user_id)
+
+    if user_id is not None:
+        print("Saving prediction...")
+        save_prediction(user_id, state, result)
+        print("Prediction saved!")
+
+    return state
 
 # live game input prediction on model in next_play_model
 @app.post("/games/{event_id}/predict")
@@ -461,18 +480,17 @@ def get_standings() -> list[dict[str, object]]:
         )
         return [dict(row) for row in result.mappings()]
 
-# game_state = GameState(
-#     game_seconds_remaining=2400,
-#     down=2,
-#     ydstogo=6,
-#     yardline_100=45,
-#     score_differential=2,
-#     posteam_timeouts_remaining=3,
-#     defteam_timeouts_remaining=3,
-#     posteam_is_home=True,
-#     posteam_spread=3.0
-# )
+game_state = GameState(
+    game_seconds_remaining=2400,
+    down=2,
+    ydstogo=6,
+    yardline_100=45,
+    score_differential=2,
+    posteam_timeouts_remaining=3,
+    defteam_timeouts_remaining=3,
+    posteam_is_home=True,
+    posteam_spread=3.0
+)
 
 # game_dict = game_state.model_dump()
 
-# print(game_dict)
