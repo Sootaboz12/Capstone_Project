@@ -3,9 +3,7 @@ from db.database import get_engine
 from db.standings import update_standings
 from db.loadb import load_standings
 
-# creates the tables
-
-
+# updates standings table by updating standings dataframe and loading it to database
 def update_standings_table():
     with get_engine().connect() as conn:
         result = conn.execute(text("SELECT 1"))
@@ -16,21 +14,7 @@ def update_standings_table():
     load_standings(update)
     print("Finished loading")
 
-
-# def create_users_table():
-#     with engine.begin() as conn:
-#         conn.execute(
-#             text("""
-#                 CREATE TABLE IF NOT EXISTS public.profiles (
-#                 id UUID PRIMARY KEY 
-#                 REFERENCES auth.users(id)
-#                 ON DELETE CASCADE,
-#                 username TEXT UNIQUE,n
-#                 display_name TEXT
-#                 );
-#             """)
-#         )
-
+# creates a table storing all predictions by every user
 def create_predictions_table():
     
     with get_engine().begin() as conn:

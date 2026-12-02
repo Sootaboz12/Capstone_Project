@@ -100,7 +100,7 @@ main {
   }
 }
 
-.navbar__cta {
+.navbar__links .navbar__cta {
   padding: 9px 18px !important;
   border-radius: 8px;
   background: var(--accent-tint);

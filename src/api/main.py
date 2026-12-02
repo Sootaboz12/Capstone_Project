@@ -5,7 +5,7 @@ import sys
 from datetime import date
 from math import erf, sqrt
 from pathlib import Path
-from typing import Annotated, TypedDict, cast
+from typing import Annotated, TypedDict
 
 import httpx
 import joblib
@@ -16,7 +16,6 @@ from nflreadpy.config import get_config, update_config
 from nflreadpy.utils_date import get_current_season
 from pydantic import BaseModel, Field, ValidationError, computed_field
 from sqlalchemy import text
-from sqlalchemy.engine import Engine
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -28,12 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
-try:
-    from src.db.database import engine
-    from src.model.old_predict import predict_wp_dictionary
-except ImportError:  # pragma: no cover - fallback for direct script execution
-    from db.database import engine
-    from model.old_predict import predict_wp_dictionary
+from db.database import get_engine
 from model.old_predict import predict_wp_dictionary
 from model.get_live_state import get_live_state
 from model.predict_play import PLAY_TYPES, predict_wp_by_play
@@ -329,6 +323,10 @@ def get_past_plays(game_id: str) -> list[PastPlay]:
             .then(pl.col("defteam_score"))
             .otherwise(pl.col("posteam_score"))
             .alias("away_score"),
+            pl.when(home_has_ball)
+            .then(pl.col("spread_line"))
+            .otherwise(-pl.col("spread_line"))
+            .alias("posteam_spread"),
         )
         .select("play_id", "qtr", "time", "home_score", "away_score", *GameState.model_fields)
         .sort("play_id")
@@ -451,29 +449,30 @@ def predict_matchup(
 
 # get standings data, the format is the same of Google NFL standings widget
 @app.get("/standings")
-def get_standings():
-    if engine is None:
+def get_standings() -> list[dict[str, object]]:
+    try:
+        engine = get_engine()
+    except RuntimeError:
         return []
 
-    with cast(Engine, engine).connect() as conn:
+    with engine.connect() as conn:
         result = conn.execute(
             text("SELECT * FROM standings")
         )
+        return [dict(row) for row in result.mappings()]
 
-    return [dict(row) for row in result.mappings()]
+# game_state = GameState(
+#     game_seconds_remaining=2400,
+#     down=2,
+#     ydstogo=6,
+#     yardline_100=45,
+#     score_differential=2,
+#     posteam_timeouts_remaining=3,
+#     defteam_timeouts_remaining=3,
+#     posteam_is_home=True,
+#     posteam_spread=3.0
+# )
 
-game_state = GameState(
-    game_seconds_remaining=2400,
-    down=2,
-    ydstogo=6,
-    yardline_100=45,
-    score_differential=2,
-    posteam_timeouts_remaining=3,
-    defteam_timeouts_remaining=3,
-    posteam_is_home=True,
-    posteam_spread=3.0
-)
+# game_dict = game_state.model_dump()
 
-game_dict = game_state.model_dump()
-
-print(game_dict)
+# print(game_dict)

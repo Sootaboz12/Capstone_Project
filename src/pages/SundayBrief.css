@@ -24,10 +24,13 @@ body:has(.sunday-brief) .navbar {
   border-bottom: 2px solid var(--accent);
 }
 
-body:has(.sunday-brief) :is(.navbar__mark, .navbar__cta) {
+/* body:has(.sunday-brief) :is(.navbar__mark, .navbar__cta) {
+  display: none;
+} */
+
+body:has(.sunday-brief) .navbar__mark {
   display: none;
 }
-
 body:has(.sunday-brief) :is(.navbar__wordmark, .footer__brand) {
   font-size: clamp(25px, 3vw, 36px);
   font-style: normal;
