@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, make_url
+from sqlalchemy.engine import Engine
 
 load_dotenv()
 
@@ -15,7 +16,7 @@ else:
     engine = None
 
 
-def get_engine():
+def get_engine() -> Engine:
     if engine is None:
         raise RuntimeError(
             "DATABASE_URL is not configured. Set it in the environment or .env before using database features."

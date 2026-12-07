@@ -5,18 +5,17 @@ import sys
 from datetime import date
 from math import erf, sqrt
 from pathlib import Path
-from typing import Annotated, Self, TypedDict, cast
+from typing import Annotated, Self, TypedDict
 
 import httpx
 import joblib
 import nflreadpy as nfl
 import polars as pl
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from nflreadpy.config import get_config, update_config
 from nflreadpy.utils_date import get_current_season
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import text
-from sqlalchemy.engine import Engine
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -28,15 +27,12 @@ if str(PROJECT_ROOT) not in sys.path:
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
-try:
-    from src.db.database import engine
-    from src.model.old_predict import predict_wp_dictionary
-except ImportError:  # pragma: no cover - fallback for direct script execution
-    from db.database import engine
-    from model.old_predict import predict_wp_dictionary
+from db.database import get_engine
 from model.old_predict import predict_wp_dictionary
 from model.get_live_state import get_live_state
 from model.predict_play import PLAY_TYPES, predict_wp_by_play
+from api.auth import get_optional_user
+from api.save_prediction import save_prediction
 
 
 app = FastAPI()
@@ -91,10 +87,27 @@ def oldpredict(game_state : oldGameState):
 
 # manual user input prediction on model in next_play_model
 @app.post("/predict")
-def predict(game_state : GameState):
+def predict(game_state: GameState, user_id: str | None = Depends(get_optional_user)) -> dict[str, float]:
     game_dict = game_state.model_dump()
-        
-    return predict_wp_by_play(model, game_dict).to_dict()
+
+    state = predict_wp_by_play(model, game_dict).to_dict()
+
+    result = {
+        play: float(probability)
+        for play, probability in state.items()
+    }
+
+    if user_id is not None:
+        save_prediction(user_id, game_dict, result)
+
+    print("Authenticated user:", user_id)
+
+    if user_id is not None:
+        print("Saving prediction...")
+        save_prediction(user_id, state, result)
+        print("Prediction saved!")
+
+    return state
 
 # live game input prediction on model in next_play_model
 @app.post("/games/{event_id}/predict")
@@ -458,13 +471,14 @@ def predict_matchup(
 
 # get standings data, the format is the same of Google NFL standings widget
 @app.get("/standings")
-def get_standings():
-    if engine is None:
+def get_standings() -> list[dict[str, object]]:
+    try:
+        engine = get_engine()
+    except RuntimeError:
         return []
 
-    with cast(Engine, engine).connect() as conn:
+    with engine.connect() as conn:
         result = conn.execute(
             text("SELECT * FROM standings")
         )
-
-    return [dict(row) for row in result.mappings()]
+        return [dict(row) for row in result.mappings()]

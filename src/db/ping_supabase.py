@@ -1,8 +1,8 @@
 from sqlalchemy import text
-from db.database import engine
+from db.database import get_engine
 
 def main():
-    with engine.connect() as conn:
+    with get_engine().connect() as conn:
         conn.execute(text("SELECT 1"))
         print("Supabase ping successful")
         

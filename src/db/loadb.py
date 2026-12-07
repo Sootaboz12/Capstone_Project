@@ -12,11 +12,4 @@ def load_standings(update_standings):
     )
     
 
-def load_u(update_standings):
-    update_standings.create_database(
-        table_name="standings",
-        connection=engine,
-        if_table_exists="replace",
-        engine="sqlalchemy",
-    )
 

@@ -73,6 +73,15 @@ if [[ "${1:-}" == dev ]]; then
     uv run --locked uvicorn src.api.main:app --host 127.0.0.1 --port 8000 &
     exec npm run dev -- --host 0.0.0.0 --port 5173 --strictPort "$@"
   ' dev-servers "$@"
+
+elif [[ "${1:-}" == api ]]; then
+  shift
+  podman_args+=(
+    --publish "127.0.0.1:8000:8000"
+  )
+  set -- uv run --locked uvicorn src.api.main:app \
+    --host 0.0.0.0 --port 8000 --reload "$@"
+
 fi
 
 exec podman run "${podman_args[@]}" "$container_image" "$@"
