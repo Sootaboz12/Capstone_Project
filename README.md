@@ -32,8 +32,8 @@ podman build --tag localhost/capstone-dev:latest --file Containerfile.dev .
 Run `./dev` for an interactive Fish shell or `./dev --help` for command examples.
 
 For development without the container, install Node 24 and uv with Python 3.12,
-then run `npm ci`, `uv sync --locked`, and `npm run dev` directly. Start the API
-in a second terminal with `uv run --locked uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000`.
+then run `npm ci` and `uv sync --locked` directly. Start the API
+in a second terminal in the repo root with `uv run --locked uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000`. Then, in the first terminal, run `npm run dev` directly. 
 Vite proxies standings, live games, replay data, and predictions to the API on port 8000.
 
 ## Functionality (EDIT AFTER FRONT PAGE IS FINISHED)
