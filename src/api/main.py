@@ -5,7 +5,7 @@ import sys
 from datetime import date
 from math import erf, sqrt
 from pathlib import Path
-from typing import Annotated, TypedDict
+from typing import Annotated, Self, TypedDict, cast
 
 import httpx
 import joblib
@@ -14,7 +14,7 @@ import polars as pl
 from fastapi import FastAPI, HTTPException, Query, Depends
 from nflreadpy.config import get_config, update_config
 from nflreadpy.utils_date import get_current_season
-from pydantic import BaseModel, Field, ValidationError, computed_field
+from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import text
 
 
@@ -43,7 +43,7 @@ if "cache_mode" not in get_config().model_fields_set:
 
 old_model = joblib.load(SRC_ROOT / "model" / "old_model.pkl")
 
-model = joblib.load(SRC_ROOT / "model" / "wp_play_model.joblib")
+model = joblib.load(Path(__file__).with_name("wp_play_model.joblib"))
 
 ESPN_URL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
 
@@ -57,7 +57,7 @@ class oldGameState(BaseModel):
 class GameState(BaseModel):
 
     game_seconds_remaining: int = Field(ge = 0, le = 3600)
-    #half_seconds_remaining: int = Field(ge=0, le=1800)
+    half_seconds_remaining: int | None = Field(default=None, ge=0, le=1800)
     down: int = Field(ge = 0, le = 4)
     ydstogo: int = Field(ge = 1)
     yardline_100: int = Field(ge = 0, le = 100)
@@ -67,13 +67,12 @@ class GameState(BaseModel):
     posteam_is_home: bool
     posteam_spread: float
     
-    @computed_field
-    @property
-    def half_seconds_remaining(self) -> int:
-        if self.game_seconds_remaining > 1800:
-            return self.game_seconds_remaining - 1800
-
-        return self.game_seconds_remaining
+    @model_validator(mode="after")
+    def fill_half_clock(self) -> Self:
+        if self.half_seconds_remaining is None:
+            remaining = self.game_seconds_remaining
+            self.half_seconds_remaining = remaining - 1800 if remaining > 1800 else remaining
+        return self
 
 @app.get("/")
 def root():
@@ -190,6 +189,7 @@ class PastPlay(BaseModel):
     clock: str
     away_score: int
     home_score: int
+    goal_to_go: bool
     state: GameState
 
 
@@ -331,9 +331,15 @@ def get_past_plays(game_id: str) -> list[PastPlay]:
             (pl.col("game_id") == game_id)
             & pl.col("play_type").is_in(scrimmage_plays)
             & pl.col("down").is_between(1, 4)
+            & pl.col("posteam").is_not_null()
         )
         .with_columns(
             home_has_ball.alias("posteam_is_home"),
+            pl.when(home_has_ball)
+            .then(pl.col("spread_line"))
+            .otherwise(-pl.col("spread_line"))
+            .alias("posteam_spread"),
+            pl.col("goal_to_go").fill_null(0),
             pl.when(home_has_ball)
             .then(pl.col("posteam_score"))
             .otherwise(pl.col("defteam_score"))
@@ -347,7 +353,7 @@ def get_past_plays(game_id: str) -> list[PastPlay]:
             .otherwise(-pl.col("spread_line"))
             .alias("posteam_spread"),
         )
-        .select("play_id", "qtr", "time", "home_score", "away_score", *GameState.model_fields)
+        .select("play_id", "qtr", "time", "home_score", "away_score", "goal_to_go", *GameState.model_fields)
         .sort("play_id")
     )
 
@@ -360,6 +366,7 @@ def get_past_plays(game_id: str) -> list[PastPlay]:
                 clock=row["time"],
                 home_score=row["home_score"],
                 away_score=row["away_score"],
+                goal_to_go=row["goal_to_go"],
                 state=GameState.model_validate(row),
             )
         except ValidationError:
@@ -479,18 +486,3 @@ def get_standings() -> list[dict[str, object]]:
             text("SELECT * FROM standings")
         )
         return [dict(row) for row in result.mappings()]
-
-game_state = GameState(
-    game_seconds_remaining=2400,
-    down=2,
-    ydstogo=6,
-    yardline_100=45,
-    score_differential=2,
-    posteam_timeouts_remaining=3,
-    defteam_timeouts_remaining=3,
-    posteam_is_home=True,
-    posteam_spread=3.0
-)
-
-# game_dict = game_state.model_dump()
-

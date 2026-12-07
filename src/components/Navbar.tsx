@@ -15,14 +15,16 @@ const LINKS = [
   { to: '/about', label: 'About' },
 ]
 
-function Navbar() {
+interface NavbarProps {
+  isReplay?: boolean
+}
+
+function Navbar({ isReplay }: NavbarProps) {
   const [open, setOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
 
   const location = useLocation()
   const navigate = useNavigate()
-
-  const { user, loading } = useAuth()
 
   const isAuthPage = [
     '/login',
@@ -73,10 +75,13 @@ function Navbar() {
             className="navbar__mark-lace"
           />
         </svg>
-
-        <span className="navbar__wordmark">
-          The Spread<span className="navbar__dot">.</span>
-        </span>
+        {isReplay ? (
+          <span className="navbar__brief-wordmark">The Spread.</span>
+        ) : (
+          <span className="navbar__wordmark">
+            The Spread<span className="navbar__dot">.</span>
+          </span>
+        )}
       </NavLink>
 
       <button
@@ -84,6 +89,7 @@ function Navbar() {
         className="navbar__toggle"
         aria-label="Toggle navigation menu"
         aria-expanded={open}
+        aria-controls="site-navigation"
         onClick={() => setOpen((v) => !v)}
       >
         <span />
@@ -91,7 +97,7 @@ function Navbar() {
         <span />
       </button>
 
-      <nav className={`navbar__links${open ? ' is-open' : ''}`}>
+      <nav id="site-navigation" className={`navbar__links${open ? ' is-open' : ''}`}>
         {LINKS.map((link) => (
           <NavLink
             key={link.to}
@@ -108,49 +114,10 @@ function Navbar() {
             {link.label}
           </NavLink>
         ))}
-
-        {!loading && !user && !isAuthPage && (
-          <NavLink
-            to="/login"
-            className="navbar__cta"
-            onClick={() => setOpen(false)}
-          >
-            Log in
+        {!isReplay && (
+          <NavLink to="/predictor" className="navbar__cta" onClick={() => setOpen(false)}>
+            Run a matchup
           </NavLink>
-        )}
-
-        {!loading && user && (
-          <div className="navbar__account">
-            <button
-              type="button"
-              className="navbar__account-button"
-              aria-expanded={accountOpen}
-              onClick={() => setAccountOpen((v) => !v)}
-            >
-              {user.email ?? 'Account'} ▾
-            </button>
-
-            {accountOpen && (
-              <div className="navbar__account-menu">
-                <NavLink
-                  to="/predictions"
-                  onClick={() => {
-                    setAccountOpen(false)
-                    setOpen(false)
-                  }}
-                >
-                  Saved predictions
-                </NavLink>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                >
-                  Log out
-                </button>
-              </div>
-            )}
-          </div>
         )}
       </nav>
     </header>
