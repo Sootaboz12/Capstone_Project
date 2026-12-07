@@ -1,8 +1,8 @@
-# NFL Win Probability
+# NextPlay NFL
+## CSCI 49900 capstone project
 
-CSCI 49900 capstone project for estimating NFL win probability from game situations.
-It includes NFL data preparation, a PostgreSQL loader, and a logistic regression
-experiment. The React app includes an NFL standings page backed by the FastAPI service.
+NextPlay NFL is a web tool that can be used to estimate how NFL win probability has historically been affected by play calling.
+It includes NFL data preparation, a gradient boosted decision tree model, a Postgre SQL loader, and an experimental logistic regression model. The React app includes an NFL standings page backed by the FastAPI service.
 
 ## Layout
 
@@ -35,6 +35,8 @@ For development without the container, install Node 24 and uv with Python 3.12,
 then run `npm ci`, `uv sync --locked`, and `npm run dev` directly. Start the API
 in a second terminal with `uv run --locked uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000`.
 Vite proxies standings, live games, replay data, and predictions to the API on port 8000.
+
+## Functionality (EDIT AFTER FRONT PAGE IS FINISHED)
 
 On the home page, choose a season, week, and matchup under **Past games**.
 Use **Previous play** and **Next play** to see model estimates for each replayable
