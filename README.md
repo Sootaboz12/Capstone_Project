@@ -2,7 +2,7 @@
 ## CSCI 49900 capstone project
 
 NextPlay NFL is a web tool that can be used to estimate how NFL win probability has historically been affected by play calling.
-It includes NFL data preparation, a gradient boosted decision tree model, a Postgre SQL loader, and an experimental logistic regression model. The React app includes an NFL standings page backed by the FastAPI service.
+It includes NFL data preparation, a gradient boosted decision tree model that calculates the win probability of the team possessing the ball conditioned on the next play type, a Postgre SQL loader, and an experimental logistic regression model that is no longer in use. The React app includes an NFL standings page backed by the FastAPI service.
 
 ## Layout
 
