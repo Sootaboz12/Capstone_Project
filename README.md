@@ -20,6 +20,7 @@ Run all commands from the repo root. The development container provides Node 24,
 Python 3.12, uv, and Fish. Install Podman and verify that `podman info` works, then:
 
 ```sh
+podman start
 podman build --tag localhost/capstone-dev:latest --file Containerfile.dev .
 ./dev npm ci
 ./dev uv sync --locked
