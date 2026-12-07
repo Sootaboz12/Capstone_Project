@@ -1,14 +1,17 @@
-# NFL Win Probability
+# NextPlay NFL: CSCI 499 Capstone Project
 
-CSCI 49900 capstone project for estimating NFL win probability from game situations.
-It includes NFL data preparation, a PostgreSQL loader, and a logistic regression
-experiment. The React app includes an NFL standings page backed by the FastAPI service.
+NextPlay NFL estimates how play calling affects NFL win probability. Its
+gradient-boosted decision tree model estimates the possession team's win
+probability for each possible next play type. The project also includes NFL data
+preparation, a PostgreSQL loader, and an earlier logistic regression experiment.
+FastAPI serves data, including NFL standings, to the React app.
 
 ## Layout
 
 ```text
 src/
-    app/       React and TypeScript frontend
+    api/       FastAPI service
+    app/       React entry point and shared styles
     db/        NFL data preparation and PostgreSQL loading
     model/     Paired Python script and notebook for model experiments
 ```
@@ -17,24 +20,78 @@ JavaScript and Python project configuration and lockfiles live at the repo root.
 
 ## Development
 
-Run all commands from the repo root. The development container provides Node 24,
-Python 3.12, uv, and Fish. Install Podman and verify that `podman info` works, then:
+Run all commands from the repo root. Copy `.env.example` to `.env` and set your
+Supabase project URL and publishable key. Both Vite and FastAPI read these
+settings.
+
+```dotenv
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+```
+
+Get both values from the Supabase dashboard for the project you use for sign-in.
+Leave `DATABASE_URL` blank for startup without PostgreSQL. See
+[Database](#database) to configure standings and saved predictions.
+
+### Run directly on Linux or Windows
+
+Install Node.js 24 and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+Set up Python and install the locked Python dependencies on either platform.
+If your checkout is in a OneDrive folder, run `$env:UV_LINK_MODE = "copy"` in
+Windows PowerShell before `uv sync --locked`.
 
 ```sh
+uv python install 3.12
+uv sync --locked
+```
+
+Install the frontend dependencies using the command for your shell.
+
+| Linux | Windows PowerShell |
+| --- | --- |
+| `npm ci` | `npm.cmd ci` |
+
+Start FastAPI in one terminal and wait for `Application startup complete`.
+Keep this terminal running. Vite expects the API on port 8000.
+
+```sh
+uv run --locked uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Start Vite in a second terminal, also from the repo root.
+
+| Linux | Windows PowerShell |
+| --- | --- |
+| `npm run dev` | `npm.cmd run dev` |
+
+Open the URL Vite prints. The default is <http://localhost:5173>, and Vite picks
+another port if 5173 is busy. To check FastAPI directly, open
+<http://127.0.0.1:8000/> and look for `NFL Win Probability API is running`.
+Press `Ctrl+C` in each terminal to stop both servers.
+
+### Run with Podman on Linux
+
+The development container provides Node.js 24, Python 3.12, uv, and Fish.
+Install Podman and run these commands as your regular user.
+
+```bash
+podman info
 podman build --tag localhost/capstone-dev:latest --file Containerfile.dev .
 ./dev npm ci
 ./dev uv sync --locked
 ./dev dev
 ```
 
-`./dev dev` starts FastAPI and Vite in the same container. Open
-<http://localhost:5173> when both servers are ready. Set `PODMAN_DEV_PORT` to use a different host port.
+`./dev dev` starts both servers in one container. Open <http://localhost:5173>
+after Vite prints its URL and FastAPI reports `Application startup complete`.
+Press `Ctrl+C` to stop both servers. If the host port is busy, run
+`PODMAN_DEV_PORT=5174 ./dev dev` and open <http://localhost:5174>.
 Run `./dev` for an interactive Fish shell or `./dev --help` for command examples.
 
-For development without the container, install Node 24 and uv with Python 3.12,
-then run `npm ci`, `uv sync --locked`, and `npm run dev` directly. Start the API
-in a second terminal with `uv run --locked uvicorn src.api.main:app --reload --host 127.0.0.1 --port 8000`.
-Vite proxies standings, live games, replay data, and predictions to the API on port 8000.
+In the sections below, omit `./dev` when running outside the container. In
+Windows PowerShell, use `npm.cmd` for npm commands.
+
+## Functionality
 
 On the home page, choose a season, week, and matchup under **Past games**.
 Use **Previous play** and **Next play** to see model estimates for each replayable
@@ -50,9 +107,10 @@ model.
 
 ## Database
 
-Copy `.env.example` to `.env` and set `DATABASE_URL` to your PostgreSQL connection
-URL. Both `postgresql://` and `postgresql+psycopg://` are supported; the app uses
-the installed psycopg 3 driver. Keep credentials out of Git.
+Set `DATABASE_URL` in the `.env` file you created during development setup. Use
+your PostgreSQL connection URL starting with `postgresql://` or
+`postgresql+psycopg://`. The app uses the installed psycopg 3 driver. Keep
+credentials out of Git.
 
 Check connectivity:
 
@@ -60,20 +118,21 @@ Check connectivity:
 ./dev uv run --locked ping
 ```
 
-Load the play-by-play data:
+To refresh standings, run the following command. It uses the current NFL season
+and **replaces the `standings` table** in the configured database.
 
 ```sh
-./dev uv run --locked backend
+./dev uv run --locked python -m db.main
 ```
 
-The loader downloads all available seasons using nflreadpy, keeps play events,
-and **replaces the `plays` table**. Run it only when you intend to replace that data.
+Saving predictions for signed-in users requires the `predictions` table in the
+configured database.
 
 ## Notebooks
 
 Run these commands from the repo root after completing the development setup.
-Replace `path/to/notebook.ipynb` with your notebook's path. Without the container,
-omit `./dev`. Conversion and sync do not execute code.
+Replace `path/to/notebook.ipynb` with your notebook's path. Conversion and sync
+do not execute code.
 
 > [!WARNING]
 > Running the model uses substantial resources.
