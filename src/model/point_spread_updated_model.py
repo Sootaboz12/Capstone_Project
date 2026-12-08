@@ -212,6 +212,7 @@ print(predict_wp_by_play(gb_play, fourth_and_two).round(4))
 
 # %%
 joblib.dump(gb_play, "src/model/wp_play_model.joblib")
+joblib.dump(gb_state, "src/model/wp_baseline_model.joblib")
 # %%
 # # !pip install requests   # uncomment if it isn't installed
 import json
