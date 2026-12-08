@@ -591,5 +591,4 @@ def remove_all_predictions(user_id: str | None = Depends(get_optional_user)):
         "deleted_count": deleted
     }
 
-import_live_game("401873108")
 
