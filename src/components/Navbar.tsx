@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   NavLink,
   useLocation,
@@ -18,9 +18,10 @@ const LINKS = [
 
 interface NavbarProps {
   isReplay?: boolean
+  briefControls?: ReactNode
 }
 
-function Navbar({ isReplay }: NavbarProps) {
+function Navbar({ isReplay, briefControls }: NavbarProps) {
   const [open, setOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
 
@@ -53,6 +54,21 @@ function Navbar({ isReplay }: NavbarProps) {
     navigate('/')
   }
 
+  if (isReplay) {
+    return (
+      <header className="navbar">
+        <NavLink to="/" className="navbar__brand">
+          <span className="navbar__brief-wordmark">The Spread.</span>
+          <span className="navbar__brief-caption">Next-play forecast</span>
+        </NavLink>
+        {briefControls}
+        {!loading && (user
+          ? <button type="button" className="brief-login" onClick={handleLogout}>Log out</button>
+          : <NavLink className="brief-login" to="/login">Log in</NavLink>)}
+      </header>
+    )
+  }
+
   return (
     <header className="navbar">
       <NavLink
@@ -78,13 +94,9 @@ function Navbar({ isReplay }: NavbarProps) {
             className="navbar__mark-lace"
           />
         </svg>
-        {isReplay ? (
-          <span className="navbar__brief-wordmark">The Spread.</span>
-        ) : (
-          <span className="navbar__wordmark">
-            The Spread<span className="navbar__dot">.</span>
-          </span>
-        )}
+        <span className="navbar__wordmark">
+          The Spread<span className="navbar__dot">.</span>
+        </span>
       </NavLink>
 
       <button
@@ -117,11 +129,9 @@ function Navbar({ isReplay }: NavbarProps) {
             {link.label}
           </NavLink>
         ))}
-        {!isReplay && (
-          <NavLink to="/predictor" className="navbar__cta" onClick={() => setOpen(false)}>
-            Run a matchup
-          </NavLink>
-        )}
+        <NavLink to="/predictor" className="navbar__cta" onClick={() => setOpen(false)}>
+          Run a matchup
+        </NavLink>
         {!loading && !user && !isAuthPage && (
           <NavLink
             to="/login"

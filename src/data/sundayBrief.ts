@@ -23,19 +23,44 @@ export interface ReplaySnap {
   state: ReplayState
 }
 
-export interface ReplayGame {
-  game_id: string
-  week: number
-  gameday: string
+export interface GameTeams {
   away_team: string
   home_team: string
 }
 
-export const playCalls = ['Short pass', 'Inside run', 'Deep pass'] as const
+export interface ReplayGame extends GameTeams {
+  game_id: string
+  week: number
+  gameday: string
+}
+
+export const playCalls = ['run', 'pass', 'punt', 'field_goal'] as const
 export type PlayCall = typeof playCalls[number]
 
+export const playLabels: Record<PlayCall, string> = {
+  run: 'Run', pass: 'Pass', punt: 'Punt', field_goal: 'Field goal',
+}
+
+export function callsForDown(down: number): readonly PlayCall[] {
+  return down === 4 ? playCalls : playCalls.slice(0, 2)
+}
+
+export const briefLayouts = {
+  original: 'Original',
+  film: 'Film Room After Dark',
+  signal: 'Signal Board',
+  studio: 'Studio',
+  arcade: 'Arcade Lite',
+} as const
+export type BriefLayout = keyof typeof briefLayouts
+export type BriefMode = 'past' | 'live' | 'manual'
+
 export function replayTeam(abbreviation: string) {
-  const aliases: Readonly<Record<string, string>> = { LA: 'LAR', SD: 'LAC', OAK: 'LV', STL: 'LAR' }
+  if (abbreviation === 'HOME' || abbreviation === 'AWAY') {
+    const name = abbreviation === 'HOME' ? 'Home team' : 'Away team'
+    return { abbreviation, name, city: name, displayName: name }
+  }
+  const aliases: Readonly<Record<string, string>> = { LA: 'LAR', SD: 'LAC', OAK: 'LV', STL: 'LAR', JAC: 'JAX', WSH: 'WAS' }
   const team = teams.find((entry) => entry.abbr === (aliases[abbreviation] ?? abbreviation))
 
   return {
@@ -46,7 +71,7 @@ export function replayTeam(abbreviation: string) {
   }
 }
 
-export function possessionTeams(game: ReplayGame, snap: ReplaySnap): readonly [string, string] {
+export function possessionTeams(game: GameTeams, snap: ReplaySnap): readonly [string, string] {
   return snap.state.posteam_is_home ? [game.home_team, game.away_team] : [game.away_team, game.home_team]
 }
 
@@ -67,7 +92,7 @@ export function quarterLabel(quarter: number) {
   return quarter <= 4 ? `Q${quarter}` : `OT ${quarter - 4}`
 }
 
-export function snapSituation(snap: ReplaySnap, game: ReplayGame) {
+export function snapSituation(snap: ReplaySnap, game: GameTeams) {
   const down = ['1st', '2nd', '3rd', '4th'][snap.state.down - 1]
   const distance = lineToGain(snap) === 100 ? 'Goal' : snap.state.ydstogo
   return `${down} & ${distance} at ${yardLineLabel(ballSpot(snap), possessionTeams(game, snap))}`

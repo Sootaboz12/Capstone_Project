@@ -13,7 +13,7 @@ ESPN_TO_NFLVERSE = {"WSH": "WAS", "LAR": "LA", "JAC": "JAX"}   # espn abbreviati
 _spread_cache = {} 
 
 # MAIN FUNCTION TO PARSE ESPN ENDPOINT FOR LIVE GAME STATE
-def get_live_state(event_id, home_spread=None):
+def get_live_state(event_id: str | int, home_spread: float | None = None):
     """fetch one game and map it to the model's dictionary keys.
     home_spread (optional) overrides the spread from the feed: pre-game spread, positive = home team favored.
     returns {"state": dict or None, "meta": dict, "problems": [str]}."""
@@ -31,6 +31,8 @@ def get_live_state(event_id, home_spread=None):
         "game_state": status.get("type", {}).get("state"),
         "home": home["team"].get("abbreviation"), "away": away["team"].get("abbreviation"),
         "home_score": int(home.get("score", 0)), "away_score": int(away.get("score", 0)),
+        "quarter": status.get("period", 1),
+        "clock": status.get("displayClock", "0:00"),
         "possession_text": sit.get("possessionText"),
         "down_distance_text": sit.get("downDistanceText") or sit.get("shortDownDistanceText"),
     }

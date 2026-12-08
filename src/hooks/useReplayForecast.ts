@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { ReplaySnap } from '../data/sundayBrief'
+import type { PlayCall, ReplaySnap } from '../data/sundayBrief'
 
 export interface ReplayForecast {
   baseline: number | null
-  pass: number | null
-  run: number | null
+  calls: Record<PlayCall, number | null>
 }
 
 async function predict(path: string, inputs: object, signal: AbortSignal): Promise<unknown> {
@@ -33,21 +32,26 @@ async function getForecast(snap: ReplaySnap, signal: AbortSignal): Promise<Repla
       ydstogo: state.ydstogo,
       home_yardline_100: state.posteam_is_home ? state.yardline_100 : 100 - state.yardline_100,
     }, signal).then((result) => Array.isArray(result) ? percent(result[state.posteam_is_home ? 0 : 1]) : null),
-    predict('/predict', state, signal).then((result) => result as Partial<Record<'pass' | 'run', unknown>> | null),
+    predict('/predict', state, signal).then((result) => result as Partial<Record<PlayCall, unknown>> | null),
   ])
 
   const playProbabilities = calls.status === 'fulfilled' ? calls.value : null
   return {
     baseline: baseline.status === 'fulfilled' ? baseline.value : null,
-    pass: percent(playProbabilities?.pass),
-    run: percent(playProbabilities?.run),
+    calls: {
+      run: percent(playProbabilities?.run),
+      pass: percent(playProbabilities?.pass),
+      punt: percent(playProbabilities?.punt),
+      field_goal: percent(playProbabilities?.field_goal),
+    },
   }
 }
 
-export function useReplayForecast(snap: ReplaySnap) {
+export function useReplayForecast(snap: ReplaySnap | null) {
   const [result, setResult] = useState<{ snap: ReplaySnap; forecast: ReplayForecast }>()
 
   useEffect(() => {
+    if (!snap) return
     const controller = new AbortController()
     void getForecast(snap, controller.signal).then((forecast) => {
       if (!controller.signal.aborted) setResult({ snap, forecast })

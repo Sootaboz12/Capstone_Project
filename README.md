@@ -95,10 +95,17 @@ Windows PowerShell, use `npm.cmd` for npm commands.
 
 On The Sunday Brief, choose a season, week, and matchup under **Past games**.
 Use **Snap** to choose any recorded pre-play situation, or step through the game
-with **Previous snap** and **Next snap**. Replay loads the schedule and
-play-by-play from nflverse without requiring PostgreSQL. The pre-play model
-provides the baseline, and the saved next-play model estimates win probability
-for run and pass. The two pass views share the pass estimate.
+with **Previous snap** and **Next snap**. The floating desktop layout picker
+shows Original, Film Room After Dark, Signal Board, Studio, and Arcade Lite.
+**Live** opens forecasts for in-progress games from ESPN. **Manual
+input** lets you choose a preset, adjust the sliders, or drag the ball and
+first-down markers before selecting **Predict**.
+
+Replay loads the schedule and play-by-play from nflverse without requiring
+PostgreSQL. The pre-play model provides the baseline. The next-play model
+estimates the possession team's chance of eventually winning if it runs or passes.
+On fourth down, it also estimates the chances for a punt and a field goal. Each
+percentage comes from a separate play-call scenario with the same game situation.
 
 Open **Matchup edition** to browse featured matchups, live games, and the team
 directory.

@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import sys
 from datetime import date
-from math import erf, sqrt
+from math import ceil, erf, sqrt
 from pathlib import Path
 from typing import Annotated, Self, TypedDict
 
@@ -191,6 +191,34 @@ class PastPlay(BaseModel):
     home_score: int
     goal_to_go: bool
     state: GameState
+
+
+@app.get("/games/{event_id}/snapshot")
+def get_live_snapshot(event_id: str) -> PastPlay:
+    try:
+        result = get_live_state(event_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Live game not found.") from exc
+
+    live_state = result["state"]
+    if live_state is None:
+        raise HTTPException(status_code=422, detail=result["problems"])
+
+    meta = result["meta"]
+    state = GameState.model_validate({
+        **live_state,
+        "game_seconds_remaining": ceil(live_state["game_seconds_remaining"]),
+        "half_seconds_remaining": ceil(live_state["half_seconds_remaining"]),
+    })
+    return PastPlay(
+        play_id=0,
+        quarter=meta["quarter"],
+        clock=meta["clock"],
+        away_score=meta["away_score"],
+        home_score=meta["home_score"],
+        goal_to_go=state.ydstogo >= state.yardline_100,
+        state=state,
+    )
 
 
 class MatchupTeamStats(BaseModel):

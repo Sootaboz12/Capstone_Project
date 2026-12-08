@@ -8,7 +8,10 @@ function Footer({ isReplay = false }: { isReplay?: boolean }) {
           The Spread<span>.</span>
         </span>
         {isReplay ? (
-          <p className="footer__fine">NFL play-by-play from nflverse · Model win probabilities</p>
+          <>
+            <p className="footer__fine">Model win probabilities · NFL play-by-play from nflverse</p>
+            <p className="brief-footer-units">pp = percentage points</p>
+          </>
         ) : (
           <nav>
             <Link to="/">Home</Link>
