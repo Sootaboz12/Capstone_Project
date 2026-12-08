@@ -493,11 +493,11 @@ function LiveGamePredictions() {
           { signal: controller.signal },
         )
         const payload = await readJsonResponse(response)
-        if (!isGameState(payload)) {
+        if (!isRecord(payload) || !isGameState(payload.game_state)) {
           throw new Error('The live game state API returned data in an unexpected format.')
         }
 
-        setGameState(payload)
+        setGameState(payload.game_state)
         setGameStateId(selectedEventId)
         setStateError(null)
         setStateUpdatedAt(Date.now())
