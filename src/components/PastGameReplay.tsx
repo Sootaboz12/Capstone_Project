@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { FilmGamePicker, FilmGamePickerPopover, FilmGameRow } from './FilmGamePicker'
 import { FilmCalls, FilmScore, FilmStage } from './FilmForecast'
 import {
   ballSpot, downDistance, isPredictionMap, offenseName, possessionTeams, quarterLabel, teamName, yardLineLabel,
   type GameState, type GameTeams, type PredictionMap,
 } from '../data/filmRoom'
 import snapDot from '../app/assets/film-room/snap-dot.svg'
+import snapDotViewing from '../app/assets/film-room/snap-dot-viewing.svg'
 
 interface PastGame extends GameTeams {
   game_id: string
@@ -99,7 +101,7 @@ function PlayPrediction({ state, offense }: { state: GameState; offense: string 
     loading={!predictions && !error} error={error} baseline={baseline} />
 }
 
-function ReplayBoard({ game, plays, onBrowse }: { game: PastGame; plays: PastPlay[]; onBrowse: () => void }) {
+function ReplayBoard({ game, plays, picker }: { game: PastGame; plays: PastPlay[]; picker: ReactNode }) {
   const [index, setIndex] = useState(0)
   const list = useRef<HTMLDivElement>(null)
   const current = useRef<HTMLButtonElement>(null)
@@ -123,7 +125,7 @@ function ReplayBoard({ game, plays, onBrowse }: { game: PastGame; plays: PastPla
         <p className="film-kicker">Game replay</p>
         <h2>{teamName(game.away_team)} vs. {teamName(game.home_team)}</h2>
         <FilmScore game={game} awayScore={play.away_score} homeScore={play.home_score} offense={offense} />
-        <button type="button" className="film-desk__browse" onClick={onBrowse}>Change game <span aria-hidden="true">›</span></button>
+        {picker}
         <div className="film-snaps">
           <p className="film-kicker">Recorded snaps</p>
           <div ref={list} className="film-snaps__list" role="group" aria-label="Recorded snaps">
@@ -132,7 +134,7 @@ function ReplayBoard({ game, plays, onBrowse }: { game: PastGame; plays: PastPla
               return (
                 <button key={snap.play_id} ref={active ? current : undefined} type="button"
                   aria-current={active ? 'step' : undefined} onClick={() => setIndex(position)}>
-                  <img src={snapDot} alt="" />
+                  <img src={active ? snapDotViewing : snapDot} alt="" />
                   <span className="film-kicker">Snap {String(position + 1).padStart(2, '0')}</span>
                   {active && <span className="film-snaps__viewing">Viewing</span>}
                   <strong>{downDistance(snap.state)}</strong>
@@ -156,16 +158,16 @@ function ReplayBoard({ game, plays, onBrowse }: { game: PastGame; plays: PastPla
   )
 }
 
-function GameReplay({ game, initialPlays, onBrowse }: {
+function GameReplay({ game, initialPlays, picker }: {
   game: PastGame
   initialPlays?: PastPlay[]
-  onBrowse: () => void
+  picker: ReactNode
 }) {
   const [attempt, setAttempt] = useState(0)
   const result = useReplayRequest<PastPlay[]>(`/past_games/${encodeURIComponent(game.game_id)}/plays`, attempt, !initialPlays)
   const plays = initialPlays ?? (result.status === 'success' ? result.data : undefined)
   if (plays?.length) {
-    return <ReplayBoard game={game} plays={plays} onBrowse={onBrowse} />
+    return <ReplayBoard game={game} plays={plays} picker={picker} />
   }
 
   return (
@@ -176,7 +178,7 @@ function GameReplay({ game, initialPlays, onBrowse }: {
       {result.status === 'success' && <p role="status">Play-by-play data is unavailable for this game. Recent games may still be processing.</p>}
       <div className="film-library__actions">
         {result.status === 'error' && <button type="button" className="film-desk__browse" onClick={() => setAttempt(attempt + 1)}>Retry</button>}
-        <button type="button" className="film-desk__browse" onClick={onBrowse}>Change game</button>
+        {picker}
       </div>
     </section>
   )
@@ -186,14 +188,15 @@ const now = new Date()
 const latestSeason = now.getFullYear() - (now.getMonth() < 8 ? 1 : 0)
 const seasons = Array.from({ length: latestSeason - 1999 + 1 }, (_, index) => latestSeason - index)
 
-function GameLibrary({ season, onSeason, week, onWeek, game, onGame, onBack, result, onRetry }: {
+const gameDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+
+function PastGameChoices({ season, onSeason, week, onWeek, game, onGame, result, onRetry }: {
   season: number
   onSeason: (season: number) => void
   week?: number
   onWeek: (week: number) => void
   game?: PastGame
   onGame: (game: PastGame) => void
-  onBack: () => void
   result: Request<PastGame[]>
   onRetry: () => void
 }) {
@@ -202,18 +205,16 @@ function GameLibrary({ season, onSeason, week, onWeek, game, onGame, onBack, res
   const currentWeek = week !== undefined && weeks.includes(week) ? week : weeks[0]
 
   return (
-    <section className="film-library" aria-labelledby="past-games-title">
-      <h1 id="past-games-title">Find a replay</h1>
-      <div className="film-library__filters">
+    <>
+      <div className="film-picker__filters">
         <label>
-          Season
-          <select value={season} onChange={(event) => onSeason(Number(event.target.value))}>
-            {seasons.map((year) => <option key={year} value={year}>{year}</option>)}
+          <select aria-label="Season" value={season} onChange={(event) => onSeason(Number(event.target.value))}>
+            {seasons.map((year) => <option key={year} value={year}>{year} season</option>)}
           </select>
         </label>
         <label>
-          Week
-          <select value={currentWeek ?? ''} disabled={!weeks.length} onChange={(event) => onWeek(Number(event.target.value))}>
+          <select aria-label="Week" value={currentWeek ?? ''} disabled={!weeks.length}
+            onChange={(event) => onWeek(Number(event.target.value))}>
             {!weeks.length && <option value="">No weeks</option>}
             {weeks.map((number) => <option key={number} value={number}>Week {number}</option>)}
           </select>
@@ -227,22 +228,20 @@ function GameLibrary({ season, onSeason, week, onWeek, game, onGame, onBack, res
         </div>
       )}
       {result.status === 'success' && !games.length && <p role="status">No completed games are available for this season.</p>}
-      <ul className="film-library__games">
-        {games.filter((entry) => entry.week === currentWeek).map((entry) => (
-          <li key={entry.game_id}>
-            <button type="button" aria-pressed={entry.game_id === game?.game_id} onClick={() => {
-              onWeek(entry.week)
-              onGame(entry)
-            }}>
-              <strong>{teamName(entry.away_team)} at {teamName(entry.home_team)}</strong>
-              {entry.game_id === game?.game_id ? <span>Current replay</span> : <time dateTime={entry.gameday}>{entry.gameday}</time>}
-              <span className="film-library__open">Open forecast ›</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {game && <button type="button" className="film-control" onClick={onBack}>Back to forecast</button>}
-    </section>
+      {games.length > 0 && (
+        <ul className="film-picker__games">
+          {games.filter((entry) => entry.week === currentWeek).map((entry) => {
+            const selected = entry.game_id === game?.game_id
+            return (
+              <FilmGameRow key={entry.game_id} selected={selected}
+                matchup={`${teamName(entry.away_team)} at ${teamName(entry.home_team)}`}
+                detail={selected ? 'Current replay' : <time dateTime={entry.gameday}>{gameDate.format(new Date(entry.gameday))}</time>}
+                onSelect={() => onGame(entry)} />
+            )
+          })}
+        </ul>
+      )}
+    </>
   )
 }
 
@@ -259,18 +258,43 @@ export default function PastGameReplay({ active }: { active: boolean }) {
   const initialPlays = defaultReplay?.game.game_id === game?.game_id ? defaultReplay?.plays : undefined
   const season = archiveSeason ?? defaultReplay?.season ?? latestSeason
   const week = archiveSeason === undefined ? defaultReplay?.game.week : archiveWeek
-  const showLibrary = browsing || (latest.status === 'success' && !game)
-  const archive = useReplayRequest<PastGame[]>(`/past_games?season=${season}`, archiveAttempt, active && showLibrary)
+  const showPicker = browsing || (latest.status === 'success' && !game)
+  const archive = useReplayRequest<PastGame[]>(`/past_games?season=${season}`, archiveAttempt, active && showPicker)
+
+  function renderGameChoices(dismiss?: () => void) {
+    return (
+      <PastGameChoices season={season} week={week} game={game}
+        result={archive} onRetry={() => setArchiveAttempt((value) => value + 1)}
+        onSeason={(value) => {
+          setArchiveSeason(value)
+          setArchiveWeek(undefined)
+        }}
+        onWeek={(value) => {
+          setArchiveSeason(season)
+          setArchiveWeek(value)
+        }}
+        onGame={(value) => {
+          setArchiveSeason(season)
+          setArchiveWeek(value.week)
+          if (value.game_id !== game?.game_id) setSelectedGame(value)
+          if (dismiss) dismiss()
+          else setBrowsing(false)
+        }} />
+    )
+  }
 
   return (
     <div className="film-past" hidden={!active}>
       {game && (
-        <div className="film-replay-host" hidden={browsing}>
-          <GameReplay key={game.game_id} game={game} initialPlays={initialPlays} onBrowse={() => setBrowsing(true)} />
+        <div className="film-replay-host">
+          <GameReplay key={game.game_id} game={game} initialPlays={initialPlays}
+            picker={<FilmGamePickerPopover title="Choose a past game" open={active && browsing} setOpen={setBrowsing}>
+              {renderGameChoices}
+            </FilmGamePickerPopover>} />
         </div>
       )}
-      {!game && !showLibrary && latest.status === 'loading' && <p role="status">Finding the latest replay with recorded snaps…</p>}
-      {!game && !showLibrary && latest.status === 'error' && (
+      {!game && !showPicker && latest.status === 'loading' && <p role="status">Finding the latest replay with recorded snaps…</p>}
+      {!game && !showPicker && latest.status === 'error' && (
         <section className="film-library film-library--status">
           <p role="alert">Could not find the latest available replay.</p>
           <div className="film-library__actions">
@@ -279,25 +303,8 @@ export default function PastGameReplay({ active }: { active: boolean }) {
           </div>
         </section>
       )}
-      {showLibrary && (
-        <>
-          {!game && latest.status === 'success' && <p role="status">No completed games with replay data were found.</p>}
-          <GameLibrary season={season} week={week} game={game}
-            result={archive} onRetry={() => setArchiveAttempt((value) => value + 1)}
-            onSeason={(value) => {
-              setArchiveSeason(value)
-              setArchiveWeek(undefined)
-            }}
-            onWeek={(value) => {
-              setArchiveSeason(season)
-              setArchiveWeek(value)
-            }}
-            onGame={(value) => {
-              setSelectedGame(value)
-              setBrowsing(false)
-            }}
-            onBack={() => setBrowsing(false)} />
-        </>
+      {!game && showPicker && (
+        <FilmGamePicker title="Choose a past game">{renderGameChoices()}</FilmGamePicker>
       )}
     </div>
   )

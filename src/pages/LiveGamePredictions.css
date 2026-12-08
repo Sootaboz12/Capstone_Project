@@ -204,9 +204,6 @@
 .live-predictions__fieldset > .live-predictions__select { margin-top: 5px; }
 .live-predictions__timeouts label { gap: 5px; }
 
-.film-live-game { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.film-live-game select { min-width: 0; width: auto; flex: 1; font-size: 12px; }
-.film-live-controls .film-live-game { flex: 0 1 260px; font-size: 12px; }
 .film-control:disabled { opacity: .55; cursor: not-allowed; }
 .film-replay--manual .film-desk > h2 { font: 500 11px/1.3 var(--film-mono); letter-spacing: .08em; }
 
