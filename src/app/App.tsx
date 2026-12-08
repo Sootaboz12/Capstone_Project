@@ -11,6 +11,7 @@ import ForgotPassword from '../pages/ForgotPassword'
 import ResetPassword from '../pages/ResetPassword'
 import AuthProvider from '../components/AuthProvider'
 import Predictions from '../pages/Predictions'
+import LiveGamePredictions from '../pages/LiveGamePredictions'
 
 import './App.css'
 import './auth.css'
@@ -25,6 +26,7 @@ function App() {
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/predictor" element={<MatchupPredictor />} />
+            <Route path="/live-predictions" element={<LiveGamePredictions />} />
             <Route path="/standings" element={<Standings />} />
             <Route path="/about" element={<About />} />
 

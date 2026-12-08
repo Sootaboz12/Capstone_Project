@@ -98,6 +98,12 @@ Use **Previous play** and **Next play** to see model estimates for each replayab
 snap. Replay downloads the schedule and play-by-play data from nflverse and uses
 the saved model. It does not need PostgreSQL.
 
+Use **Live predictions** to choose a game from the current scoreboard, review
+the live score and situation, and request win-probability estimates for each
+eligible next play. The page also includes a manual-input tab for exploring
+custom game situations. It waits 15 seconds after a successful prediction
+before allowing another.
+
 The matchup predictor uses completed regular-season schedules from nflverse to
 compare each team's scoring, record, and home/away performance. Its projected
 win chances combine those scoring averages with the selected venue and the

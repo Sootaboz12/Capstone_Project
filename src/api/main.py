@@ -140,39 +140,66 @@ def import_live_game(event_id: str):
 
     return GameState.model_validate(result["state"])
 
-# get live id and team names 
+class LiveGameTeam(BaseModel):
+    abbreviation: str
+    name: str
+
+
+class LiveGame(BaseModel):
+    id: str
+    name: str
+    away_team: LiveGameTeam
+    home_team: LiveGameTeam
+    state: str
+    away_score: int
+    home_score: int
+    status: str
+    period: int | None
+    clock: str | None
+
+
+# Return live games by default; include the full current scoreboard on request.
 @app.get("/live_games")
-def get_live_games():
+def get_live_games(include_all: bool = False) -> list[LiveGame]:
     response = httpx.get(ESPN_URL)
     response.raise_for_status()
-    
-    games = response.json()["events"]
-    
-    live_games = [
-        {
-            "id": game["id"],
-            "name": game["name"],
-            "away_team": next(
-                {
-                    "abbreviation": competitor["team"]["abbreviation"],
-                    "name": competitor["team"]["displayName"],
-                }
-                for competitor in game["competitions"][0]["competitors"]
-                if competitor["homeAway"] == "away"
-            ),
-            "home_team": next(
-                {
-                    "abbreviation": competitor["team"]["abbreviation"],
-                    "name": competitor["team"]["displayName"],
-                }
-                for competitor in game["competitions"][0]["competitors"]
-                if competitor["homeAway"] == "home"
-            ),
-        }
-        for game in games
-        if game["status"]["type"]["state"] == "in"
-    ]
-    
+
+    live_games: list[LiveGame] = []
+    for game in response.json()["events"]:
+        status = game["status"]
+        game_state = status["type"]["state"]
+        if game_state not in {"in", "pre", "post"}:
+            continue
+        if not include_all and game_state != "in":
+            continue
+
+        competitors = game["competitions"][0]["competitors"]
+        away = next(competitor for competitor in competitors if competitor["homeAway"] == "away")
+        home = next(competitor for competitor in competitors if competitor["homeAway"] == "home")
+        live_games.append(
+            LiveGame(
+                id=game["id"],
+                name=game["name"],
+                away_team=LiveGameTeam(
+                    abbreviation=away["team"]["abbreviation"],
+                    name=away["team"]["displayName"],
+                ),
+                home_team=LiveGameTeam(
+                    abbreviation=home["team"]["abbreviation"],
+                    name=home["team"]["displayName"],
+                ),
+                state=game_state,
+                away_score=int(away.get("score") or 0),
+                home_score=int(home.get("score") or 0),
+                status=(
+                    status["type"].get("shortDetail")
+                    or ("Final" if game_state == "post" else "Live")
+                ),
+                period=int(status["period"]) if status.get("period") is not None else None,
+                clock=status.get("displayClock"),
+            )
+        )
+
     return live_games
 
 

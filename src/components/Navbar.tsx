@@ -11,6 +11,7 @@ import { supabase } from '../libs/supabase'
 const LINKS = [
   { to: '/', label: 'Home' },
   { to: '/predictor', label: 'Predictor' },
+  { to: '/live-predictions', label: 'Live predictions' },
   { to: '/standings', label: 'Standings' },
   { to: '/about', label: 'About' },
 ]

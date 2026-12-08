@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       '/standings': apiProxy,
       '/live_games': apiProxy,
+      '/games': apiProxy,
       '/past_games': apiProxy,
       '/predict': apiProxy,
     },
