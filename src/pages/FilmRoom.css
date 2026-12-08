@@ -268,6 +268,9 @@ body:has(.page--film) #root { max-width: none; }
 .film-field__gain { fill: #bada795c; }
 .film-field__ball-line, .film-field__gain-line { fill: none; stroke: #e3f1c8; stroke-width: 2; }
 .film-field__gain-line { stroke: #ddf0a0; }
+.film-field__goal-line { fill: none; stroke: #ebc98f; stroke-width: 2; }
+.film-field__goal-label { fill: #ebc98f; }
+.film-field__distance-badge { text-shadow: 0 1px 6px rgba(10, 23, 17, .84); }
 
 .film-field__grip { --grip: #adedcd; cursor: ew-resize; touch-action: none; user-select: none; }
 .film-field__grip[data-field-marker='first-down'] { --grip: #ffdb8f; }

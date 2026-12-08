@@ -35,7 +35,7 @@ export function FilmStage({ game, state, clock, snapCount, onMoveMarker }: {
         <h1>{downDistance(state)}</h1>
         <p className="film-stage__note">The field stays fixed while you compare calls.</p>
       </header>
-      <FilmField game={game} state={state} fullField={Boolean(snapCount || onMoveMarker)} onMoveMarker={onMoveMarker} />
+      <FilmField game={game} state={state} mode={onMoveMarker ? 'manual' : snapCount ? 'replay' : 'live'} onMoveMarker={onMoveMarker} />
       <footer>
         <span>{offense} on offense</span>
         <span>Ball {yardLineLabel(ballSpot(state), sides)} → {target === 100 ? 'Goal line' : `First down ${yardLineLabel(target, sides)}`}</span>
