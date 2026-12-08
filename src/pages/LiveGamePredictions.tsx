@@ -3,6 +3,7 @@ import { FilmGamePicker, FilmGamePickerPopover, FilmGameRow } from '../component
 import { FilmCalls, FilmScore, FilmStage } from '../components/FilmForecast'
 import type { MoveFieldMarker } from '../components/fieldDrag'
 import { isPredictionMap, offenseName, teamName, type GameState, type GameTeams, type PredictionMap } from '../data/filmRoom'
+import { supabase } from '../libs/supabase'
 import './LiveGamePredictions.css'
 
 interface LiveGameTeam {
@@ -418,7 +419,21 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     else setManualPredictionError(null)
 
     try {
-      const response = await fetch(url, init)
+      const { data: { session }, error } = await supabase.auth.getSession()
+
+      if (error) throw error
+
+      const headers = new Headers(init.headers)
+
+      if (session?.access_token) {
+        headers.set('Authorization', `Bearer ${session.access_token}`)
+      }
+
+      const response = await fetch(url, {
+        ...init,
+        headers,
+    })
+
       const payload = await readJsonResponse(response)
 
       if (source === 'live') {
