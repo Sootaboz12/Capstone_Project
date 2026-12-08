@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="89.9312" height="110" viewBox="0 0 89.9312 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Rightward chevron 8" opacity="0.15">
+<path id="Full-height chevron" d="M12.4271 0L89.6253 50.3812L40.4326 109.485L21.2795 99.0275L63.6211 50.3812L0 7.8023L12.4271 0Z" fill="url(#paint0_linear_0_71)"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_71" x1="44.8126" y1="0" x2="44.8126" y2="109.485" gradientUnits="userSpaceOnUse">
+<stop stop-color="#ADC7A1" stop-opacity="0.62"/>
+<stop offset="0.55" stop-color="#ADC7A1" stop-opacity="0.91"/>
+<stop offset="1" stop-color="#ADC7A1" stop-opacity="0.79"/>
+</linearGradient>
+</defs>
+</svg>
