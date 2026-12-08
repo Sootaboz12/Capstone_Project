@@ -94,7 +94,8 @@ Windows PowerShell, use `npm.cmd` for npm commands.
 
 ## Functionality
 
-On the home page, choose a season, week, and matchup under **Past games**.
+On the home page, **Past games** opens the latest completed game with recorded
+plays. Use the season, week, and matchup controls to browse other games.
 Use **Previous play** and **Next play** to see model estimates for each replayable
 snap. Replay downloads the schedule and play-by-play data from nflverse and uses
 the saved model. It does not need PostgreSQL.

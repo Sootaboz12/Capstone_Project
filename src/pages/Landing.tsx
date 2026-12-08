@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import LiveGamesCarousel from '../components/LiveGamesCarousel'
+import PastGameReplay from '../components/PastGameReplay'
 import TeamGrid from '../components/Teamgrid'
 import { useNflLogos } from '../hooks/useNFLlogos'
 import stadiumImage from '../app/assets/sunday-brief-stadium.webp'
@@ -68,6 +69,8 @@ function Landing() {
           </div>
         </aside>
       </div>
+
+      <PastGameReplay />
 
       <section className="sunday-brief__teams" id="teams" aria-labelledby="team-directory">
         <h2 id="team-directory">Team directory</h2>

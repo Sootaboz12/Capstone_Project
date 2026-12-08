@@ -237,6 +237,7 @@ class PastGame(BaseModel):
     game_id: str
     week: int
     gameday: date
+    gametime: str | None = None
     away_team: str
     home_team: str
 
@@ -248,6 +249,12 @@ class PastPlay(BaseModel):
     away_score: int
     home_score: int
     state: GameState
+
+
+class AvailableReplay(BaseModel):
+    season: int
+    game: PastGame
+    plays: list[PastPlay]
 
 
 class MatchupTeamStats(BaseModel):
@@ -361,32 +368,24 @@ def get_past_games(season: Annotated[int, Query(ge=1999)]) -> list[PastGame]:
     return [PastGame.model_validate(row) for row in completed.iter_rows(named=True)]
 
 
-@app.get("/past_games/{game_id}/plays")
-def get_past_plays(game_id: str) -> list[PastPlay]:
-    if re.fullmatch(r"[0-9]{4}_[0-9]{2}_[A-Z]{2,3}_[A-Z]{2,3}", game_id) is None:
-        raise HTTPException(status_code=404, detail="Completed game not found.")
-
-    season = int(game_id[:4])
-    if season < 1999 or (
-        load_completed_schedule(season).filter(pl.col("game_id") == game_id).is_empty()
-    ):
-        raise HTTPException(status_code=404, detail="Completed game not found.")
-
-    if season > get_current_season():
-        return []
-
+def load_replay_pbp(season: int, *, allow_missing: bool = False) -> pl.DataFrame | None:
     try:
-        pbp = nfl.load_pbp(season)
+        return nfl.load_pbp(season)
     except (ConnectionError, ValueError) as exc:
+        # nflreadpy wraps the release server's HTTP error in a ConnectionError.
+        response = getattr(exc.__cause__, "response", None)
+        if allow_missing and getattr(response, "status_code", None) == 404:
+            return None
         raise HTTPException(status_code=502, detail="Could not load NFL play-by-play data.") from exc
 
+
+def replay_rows(pbp: pl.DataFrame) -> pl.DataFrame:
     # The possessing and defending teams' scores are recorded before the play.
     home_has_ball = pl.col("posteam") == pl.col("home_team")
     scrimmage_plays = [*PLAY_TYPES, "qb_kneel", "qb_spike"]
-    plays = (
+    return (
         pbp.filter(
-            (pl.col("game_id") == game_id)
-            & pl.col("play_type").is_in(scrimmage_plays)
+            pl.col("play_type").is_in(scrimmage_plays)
             & pl.col("down").is_between(1, 4)
         )
         .with_columns(
@@ -404,12 +403,13 @@ def get_past_plays(game_id: str) -> list[PastPlay]:
             .otherwise(-pl.col("spread_line"))
             .alias("posteam_spread"),
         )
-        .select("play_id", "qtr", "time", "home_score", "away_score", *GameState.model_fields)
-        .sort("play_id")
+        .select("game_id", "play_id", "qtr", "time", "home_score", "away_score", *GameState.model_fields)
     )
 
+
+def validate_replay(rows: pl.DataFrame) -> list[PastPlay]:
     replay: list[PastPlay] = []
-    for row in plays.iter_rows(named=True):
+    for row in rows.sort("play_id").iter_rows(named=True):
         try:
             play = PastPlay(
                 play_id=row["play_id"],
@@ -424,6 +424,50 @@ def get_past_plays(game_id: str) -> list[PastPlay]:
             continue
         replay.append(play)
     return replay
+
+
+@app.get("/past_games/latest")
+def get_latest_replay() -> AvailableReplay | None:
+    for season in range(get_current_season(), 1998, -1):
+        completed = load_completed_schedule(season).select(*PastGame.model_fields)
+        if completed.is_empty():
+            continue
+
+        pbp = load_replay_pbp(season, allow_missing=True)
+        if pbp is None:
+            continue
+
+        rows = replay_rows(pbp)
+        candidates = completed.join(rows.select("game_id").unique(), on="game_id", how="semi").sort(
+            "gameday", pl.col("gametime").str.pad_start(5, "0"), "game_id",
+            descending=[True, True, False], nulls_last=True,
+        )
+        for candidate in candidates.iter_rows(named=True):
+            game = PastGame.model_validate(candidate)
+            plays = validate_replay(rows.filter(pl.col("game_id") == game.game_id))
+            if plays:
+                return AvailableReplay(season=season, game=game, plays=plays)
+    return None
+
+
+@app.get("/past_games/{game_id}/plays")
+def get_past_plays(game_id: str) -> list[PastPlay]:
+    if re.fullmatch(r"[0-9]{4}_[0-9]{2}_[A-Z]{2,3}_[A-Z]{2,3}", game_id) is None:
+        raise HTTPException(status_code=404, detail="Completed game not found.")
+
+    season = int(game_id[:4])
+    if season < 1999 or (
+        load_completed_schedule(season).filter(pl.col("game_id") == game_id).is_empty()
+    ):
+        raise HTTPException(status_code=404, detail="Completed game not found.")
+
+    if season > get_current_season():
+        return []
+
+    pbp = load_replay_pbp(season)
+    if pbp is None:
+        return []
+    return validate_replay(replay_rows(pbp.filter(pl.col("game_id") == game_id)))
 
 
 @app.get("/predict/matchup")

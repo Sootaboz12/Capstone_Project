@@ -29,6 +29,12 @@ interface PastPlay {
   state: GameState
 }
 
+interface AvailableReplay {
+  season: number
+  game: PastGame
+  plays: PastPlay[]
+}
+
 const playLabels = {
   run: 'Run',
   pass: 'Pass',
@@ -39,10 +45,12 @@ type Prediction = Partial<Record<keyof typeof playLabels, number>>
 
 type Request<T> = { status: 'loading' } | { status: 'error' } | { status: 'success'; data: T }
 
-function useReplayRequest<T>(url: string, state?: GameState): Request<T> {
+function useReplayRequest<T>(url: string, state?: GameState, enabled = true): Request<T> {
   const [result, setResult] = useState<Request<T>>({ status: 'loading' })
 
   useEffect(() => {
+    if (!enabled) return
+
     const controller = new AbortController()
     const init: RequestInit = { signal: controller.signal }
     if (state) {
@@ -64,7 +72,7 @@ function useReplayRequest<T>(url: string, state?: GameState): Request<T> {
 
     void load()
     return () => controller.abort()
-  }, [url, state])
+  }, [url, state, enabled])
 
   return result
 }
@@ -93,12 +101,12 @@ function PlayPrediction({ state, offense }: { state: GameState; offense: string 
   )
 }
 
-function GameReplay({ game }: { game: PastGame }) {
-  const result = useReplayRequest<PastPlay[]>(`/past_games/${game.game_id}/plays`)
+function GameReplay({ game, initialPlays }: { game: PastGame; initialPlays?: PastPlay[] }) {
+  const result = useReplayRequest<PastPlay[]>(`/past_games/${encodeURIComponent(game.game_id)}/plays`, undefined, !initialPlays)
   const [index, setIndex] = useState(0)
-  if (result.status === 'loading') return <p role="status">Loading recorded plays…</p>
-  if (result.status === 'error') return <p role="alert">Could not load plays for this game.</p>
-  const plays = result.data
+  if (!initialPlays && result.status === 'loading') return <p role="status">Loading recorded plays…</p>
+  if (!initialPlays && result.status === 'error') return <p role="alert">Could not load plays for this game.</p>
+  const plays = initialPlays ?? (result.status === 'success' ? result.data : [])
   const play = plays[index]
   if (!play) return <p role="status">Play-by-play data is unavailable for this game. Recent games may still be processing.</p>
 
@@ -130,10 +138,10 @@ function GameReplay({ game }: { game: PastGame }) {
   )
 }
 
-function SeasonGames({ season }: { season: number }) {
+function SeasonGames({ season, latest }: { season: number; latest?: AvailableReplay }) {
   const result = useReplayRequest<PastGame[]>(`/past_games?season=${season}`)
-  const [selectedWeek, setSelectedWeek] = useState<number>()
-  const [gameId, setGameId] = useState('')
+  const [selectedWeek, setSelectedWeek] = useState(latest?.game.week)
+  const [gameId, setGameId] = useState(latest?.game.game_id ?? '')
   if (result.status === 'loading') return <p role="status">Loading completed games…</p>
   if (result.status === 'error') return <p role="alert">Could not load completed games for this season.</p>
   if (!result.data.length) return <p role="status">No completed games are available for this season.</p>
@@ -166,7 +174,7 @@ function SeasonGames({ season }: { season: number }) {
           </select>
         </label>
       </div>
-      {game && <GameReplay key={game.game_id} game={game} />}
+      {game && <GameReplay key={game.game_id} game={game} initialPlays={gameId === latest?.game.game_id ? latest.plays : undefined} />}
     </>
   )
 }
@@ -176,7 +184,10 @@ const latestSeason = now.getFullYear() - (now.getMonth() < 8 ? 1 : 0)
 const seasons = Array.from({ length: latestSeason - 1999 + 1 }, (_, index) => latestSeason - index)
 
 export default function PastGameReplay() {
-  const [season, setSeason] = useState(latestSeason)
+  const [selectedSeason, setSelectedSeason] = useState<number>()
+  const latest = useReplayRequest<AvailableReplay | null>('/past_games/latest')
+  const replay = latest.status === 'success' ? latest.data : null
+  const season = selectedSeason ?? replay?.season ?? latestSeason
 
   return (
     <section className="replay" aria-labelledby="past-games-title" id="past-games">
@@ -184,11 +195,15 @@ export default function PastGameReplay() {
       <p>Replay a completed game and compare win probability estimates by play call.</p>
       <label>
         Season
-        <select value={season} onChange={(event) => setSeason(Number(event.target.value))}>
+        <select value={season} onChange={(event) => setSelectedSeason(Number(event.target.value))}>
           {seasons.map((year) => <option key={year} value={year}>{year}</option>)}
         </select>
       </label>
-      <SeasonGames key={season} season={season} />
+      {selectedSeason === undefined && latest.status === 'loading' ? (
+        <p role="status">Finding the latest replay with recorded snaps…</p>
+      ) : (
+        <SeasonGames key={season} season={season} latest={season === replay?.season ? replay : undefined} />
+      )}
     </section>
   )
 }
