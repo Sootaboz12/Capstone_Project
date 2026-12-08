@@ -33,6 +33,8 @@ from model.get_live_state import get_live_state
 from model.predict_play import PLAY_TYPES, predict_wp_by_play
 from api.auth import get_optional_user
 from api.save_prediction import save_prediction
+from api.get_predictions import get_predictions
+from api.delete_predictions import delete_prediction, clear_predictions
 
 
 app = FastAPI()
@@ -57,7 +59,6 @@ class oldGameState(BaseModel):
 class GameState(BaseModel):
 
     game_seconds_remaining: int = Field(ge = 0, le = 3600)
-    #half_seconds_remaining: int = Field(ge=0, le=1800)
     down: int = Field(ge = 0, le = 4)
     ydstogo: int = Field(ge = 1)
     yardline_100: int = Field(ge = 0, le = 100)
@@ -98,30 +99,47 @@ def predict(game_state : GameState, user_id: str | None = Depends(get_optional_u
         for play, probability in state.items()
     }
 
-    if user_id is not None:
-        save_prediction(user_id, game_dict, result)
+    print("Authenticated user:", user_id)
         
+    if user_id is not None:
+        print("Saving prediction...")
+        save_prediction(user_id, game_dict, result, prediction_type="manual")
+        print("Prediction saved!")
+
+    return result
+
+# Live game input prediction on model in next_play_model
+@app.post("/games/{event_id}/predict")
+def predict_live_game(event_id: str, user_id: str | None = Depends(get_optional_user)):
+
+    try:
+        live_game = import_live_game(event_id)
+        
+    except ValueError:
+        raise HTTPException(
+            status_code=404,
+            detail="Invalid game ID. Please select a valid NFL game."
+        )
+
+    game_dict = live_game["game_state"].model_dump()
+    
+    predictions = predict_wp_by_play(model, game_dict).to_dict()
+
+    result = {
+        play: float(probability)
+        for play, probability in predictions.items()
+    }
+
     print("Authenticated user:", user_id)
 
     if user_id is not None:
-        print("Saving prediction...")
-        save_prediction(user_id, state, result)
+        print("Saving live prediction...")
+
+        save_prediction(user_id, game_dict, result, prediction_type="live", home_team = live_game["home_team"], away_team = live_game["away_team"], game_id = event_id)
+
         print("Prediction saved!")
 
-    return state
-
-# live game input prediction on model in next_play_model
-@app.post("/games/{event_id}/predict")
-def predict_live_game(event_id: str):
-    
-    try:
-        game_state = import_live_game(event_id)
-    except:
-        raise HTTPException(status_code=404, detail=str("Invalid game ID. Please select a valid NFL game."))
-    game_dict = game_state.model_dump()
-    predictions = predict_wp_by_play(model,game_dict)
-    
-    return predictions.to_dict()
+    return result
 
 # import live game state and turns it into game state model ready for model
 @app.get("/games/{event_id}/state")
@@ -129,6 +147,10 @@ def import_live_game(event_id: str):
 
     try:
         result = get_live_state(event_id)
+        
+        print("Available keys:", result.keys())
+        print("Returned data:", result)
+
     except:
         raise HTTPException(status_code=404, detail=str("Invalid game ID. Please select a valid NFL game."))
 
@@ -138,7 +160,15 @@ def import_live_game(event_id: str):
             detail=result["problems"]
         )
 
-    return GameState.model_validate(result["state"])
+    
+    return {
+        "game_state": GameState.model_validate(result["state"]),
+        "home_team": result["meta"]["home"],
+        "away_team": result["meta"]["away"],
+        "game_id": event_id
+    }
+    
+
 
 class LiveGameTeam(BaseModel):
     abbreviation: str
@@ -507,17 +537,59 @@ def get_standings() -> list[dict[str, object]]:
         )
         return [dict(row) for row in result.mappings()]
 
-game_state = GameState(
-    game_seconds_remaining=2400,
-    down=2,
-    ydstogo=6,
-    yardline_100=45,
-    score_differential=2,
-    posteam_timeouts_remaining=3,
-    defteam_timeouts_remaining=3,
-    posteam_is_home=True,
-    posteam_spread=3.0
-)
+# get predictions data from user id
+@app.get("/predictions")
+def prediction_history(
+    user_id: str | None = Depends(get_optional_user)
+):
 
-# game_dict = game_state.model_dump()
+    if user_id is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required"
+        )
+
+    return get_predictions(user_id)
+
+
+# clear a single prediction given user_id and prediction_id
+@app.delete("/predictions/{prediction_id}")
+def remove_prediction(prediction_id: int, user_id: str | None = Depends(get_optional_user)
+):
+
+    if user_id is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required"
+        )
+
+    deleted = delete_prediction(user_id, prediction_id)
+
+    if deleted == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="Prediction not found"
+        )
+
+    return {"message": "Prediction deleted successfully"}
+
+
+# clear all predictions given user_id
+@app.delete("/predictions")
+def remove_all_predictions(user_id: str | None = Depends(get_optional_user)):
+
+    if user_id is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required"
+        )
+
+    deleted = clear_predictions(user_id)
+
+    return {
+        "message": "Prediction history cleared",
+        "deleted_count": deleted
+    }
+
+import_live_game("401873108")
 
