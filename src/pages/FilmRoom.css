@@ -211,8 +211,9 @@ body:has(.page--film) #root { max-width: none; }
     grid-template-rows: 1fr auto;
   }
 
-  .page--film main:has(.film-replay-host:not([hidden]), .film-replay--manual),
-  .film-room:has(.film-replay-host:not([hidden]), .film-replay--manual),
+  .page--film main:has(.film-past:not([hidden]) .film-replay-host:not([hidden]), .film-replay--manual),
+  .film-room:has(.film-past:not([hidden]) .film-replay-host:not([hidden]), .film-replay--manual),
+  .film-past:not([hidden]):has(.film-replay-host:not([hidden])),
   .film-replay-host:not([hidden]) {
     display: grid;
     grid-template-rows: 1fr;

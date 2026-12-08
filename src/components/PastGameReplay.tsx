@@ -246,24 +246,24 @@ function GameLibrary({ season, onSeason, week, onWeek, game, onGame, onBack, res
   )
 }
 
-export default function PastGameReplay() {
+export default function PastGameReplay({ active }: { active: boolean }) {
   const [archiveSeason, setArchiveSeason] = useState<number>()
   const [archiveWeek, setArchiveWeek] = useState<number>()
   const [selectedGame, setSelectedGame] = useState<PastGame>()
   const [browsing, setBrowsing] = useState(false)
   const [latestAttempt, setLatestAttempt] = useState(0)
   const [archiveAttempt, setArchiveAttempt] = useState(0)
-  const latest = useReplayRequest<AvailableReplay | null>('/past_games/latest', latestAttempt, !browsing && !selectedGame)
+  const latest = useReplayRequest<AvailableReplay | null>('/past_games/latest', latestAttempt, active && !browsing && !selectedGame)
   const defaultReplay = latest.status === 'success' ? latest.data : null
   const game = selectedGame ?? defaultReplay?.game
   const initialPlays = defaultReplay?.game.game_id === game?.game_id ? defaultReplay?.plays : undefined
   const season = archiveSeason ?? defaultReplay?.season ?? latestSeason
   const week = archiveSeason === undefined ? defaultReplay?.game.week : archiveWeek
   const showLibrary = browsing || (latest.status === 'success' && !game)
-  const archive = useReplayRequest<PastGame[]>(`/past_games?season=${season}`, archiveAttempt, showLibrary)
+  const archive = useReplayRequest<PastGame[]>(`/past_games?season=${season}`, archiveAttempt, active && showLibrary)
 
   return (
-    <>
+    <div className="film-past" hidden={!active}>
       {game && (
         <div className="film-replay-host" hidden={browsing}>
           <GameReplay key={game.game_id} game={game} initialPlays={initialPlays} onBrowse={() => setBrowsing(true)} />
@@ -299,6 +299,6 @@ export default function PastGameReplay() {
             onBack={() => setBrowsing(false)} />
         </>
       )}
-    </>
+    </div>
   )
 }

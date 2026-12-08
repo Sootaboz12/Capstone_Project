@@ -6,10 +6,12 @@ import './FilmRoom.css'
 export default function FilmRoom() {
   const live = useMatch('/live-predictions')
   const manual = useMatch('/manual-input')
+  const showPast = !live && !manual
 
   return (
     <div className="film-room">
-      {live || manual ? <LiveGamePredictions mode={live ? 'live' : 'manual'} /> : <PastGameReplay />}
+      <PastGameReplay active={showPast} />
+      {!showPast && <LiveGamePredictions mode={live ? 'live' : 'manual'} />}
     </div>
   )
 }

@@ -97,8 +97,8 @@ Windows PowerShell, use `npm.cmd` for npm commands.
 NextPlay NFL offers three forecast modes.
 
 - **Past games** opens the latest completed game with recorded snaps. Use
-  **Change game** to browse by season and week. Replay uses nflverse data and
-  does not need PostgreSQL.
+  **Change game** to browse by season and week. The current game and snap stay selected when you switch
+  modes. Replay uses nflverse data and does not need PostgreSQL.
 - **Live** shows today's scoreboard. Select an in-progress game and choose
   **Predict** to estimate win probability by next play call.
 - **Manual input** lets you set up a game situation using the form or drag the
