@@ -9,9 +9,6 @@ function Footer() {
         </span>
         <nav>
           <Link to="/">Home</Link>
-          <Link to="/predictor">Predictor</Link>
-          <Link to="/standings">Standings</Link>
-          <Link to="/about">About</Link>
         </nav>
       </div>
       <p className="footer__fine">
