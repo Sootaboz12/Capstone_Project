@@ -235,7 +235,7 @@ function getManualGameState(inputs: ManualInputs): ManualGameState {
   }
 }
 
-function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
+function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
   const [games, setGames] = useState<LiveGame[]>([])
   const [selectedGameId, setSelectedGameId] = useState('')
   const [choosingGame, setChoosingGame] = useState(false)
@@ -401,6 +401,8 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
     window.addEventListener('storage', syncCooldown)
     return () => window.removeEventListener('storage', syncCooldown)
   }, [])
+
+  if (mode === 'past') return null
 
   async function requestPrediction(
     url: string,
