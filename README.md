@@ -82,7 +82,8 @@ podman build --tag localhost/capstone-dev:latest --file Containerfile.dev .
 ./dev dev
 ```
 
-`./dev dev` starts both servers in one container. Open <http://localhost:5173>
+`./dev dev` starts both servers in one container and reloads FastAPI when Python
+files change. Open <http://localhost:5173>
 after Vite prints its URL and FastAPI reports `Application startup complete`.
 Press `Ctrl+C` to stop both servers. If the host port is busy, run
 `PODMAN_DEV_PORT=5174 ./dev dev` and open <http://localhost:5174>.

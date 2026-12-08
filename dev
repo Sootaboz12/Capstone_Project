@@ -70,7 +70,7 @@ if [[ "${1:-}" == dev ]]; then
     --publish "127.0.0.1:${PODMAN_DEV_PORT:-5173}:5173"
   )
   set -- bash -c '
-    uv run --locked uvicorn src.api.main:app --host 127.0.0.1 --port 8000 &
+    uv run --locked uvicorn src.api.main:app --reload --reload-dir src --host 127.0.0.1 --port 8000 &
     exec npm run dev -- --host 0.0.0.0 --port 5173 --strictPort "$@"
   ' dev-servers "$@"
 
