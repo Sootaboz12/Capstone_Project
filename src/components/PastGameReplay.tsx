@@ -108,11 +108,10 @@ function ReplayBoard({ game, plays, picker }: { game: PastGame; plays: PastPlay[
     <article className="film-replay">
       <aside className="film-desk">
         <p className="film-kicker">Game replay</p>
-        <h2>{teamName(game.away_team)} vs. {teamName(game.home_team)}</h2>
         <FilmScore game={game} awayScore={play.away_score} homeScore={play.home_score} offense={offense} />
         {picker}
         <div className="film-snaps">
-          <p className="film-kicker">Recorded snaps</p>
+          <p className="film-kicker">{plays.length} recorded {plays.length === 1 ? 'snap' : 'snaps'}</p>
           <div ref={list} className="film-snaps__list" role="group" aria-label="Recorded snaps">
             {plays.map((snap, position) => {
               const active = position === index

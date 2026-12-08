@@ -644,7 +644,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
       <article className="film-replay film-replay--live">
         <section className="film-desk" aria-labelledby="live-game-heading">
           <p className="film-kicker">Live</p>
-          <h2 id="live-game-heading">{teamName(liveTeams.away_team)} vs. {teamName(liveTeams.home_team)}</h2>
+          <h2 id="live-game-heading" className="sr-only">{teamName(liveTeams.away_team)} vs. {teamName(liveTeams.home_team)}</h2>
           <FilmScore game={liveTeams} awayScore={selectedGame.away_score} homeScore={selectedGame.home_score}
             offense={possessionTeam?.abbreviation} />
           {gamesError && <p className="live-predictions__error" role="alert">{gamesError}</p>}

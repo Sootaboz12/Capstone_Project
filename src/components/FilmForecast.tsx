@@ -2,7 +2,7 @@ import { useState } from 'react'
 import FilmField from './FilmField'
 import type { MoveFieldMarker } from './fieldDrag'
 import {
-  ballSpot, downDistance, lineToGain, offenseName, playCalls, playLabels, possessionTeams, yardLineLabel,
+  ballSpot, downDistance, lineToGain, offenseName, playCalls, playLabels, possessionTeams, teamName, yardLineLabel,
   type FieldState, type GameTeams, type PlayCall, type PredictionMap,
 } from '../data/filmRoom'
 
@@ -27,6 +27,29 @@ export function FilmStage({ game, state, clock, snapCount, onMoveMarker }: {
   const offense = offenseName(game, state)
   const target = lineToGain(state)
 
+  if (!onMoveMarker) {
+    return (
+      <div className="film-stage film-stage--matchup">
+        <header className="film-matchup-heading">
+          <div className="film-matchup-heading__away">
+            <p>Away</p>
+            <strong>{teamName(game.away_team)}</strong>
+          </div>
+          <div className="film-matchup-heading__situation">
+            <p>Pre-snap</p>
+            <h1>{downDistance(state)}</h1>
+            <p className={snapCount ? 'sr-only' : undefined} aria-live="polite">{snapCount ? `${snapCount} · ${clock}` : clock}</p>
+          </div>
+          <div className="film-matchup-heading__home">
+            <p>Home</p>
+            <strong>{teamName(game.home_team)}</strong>
+          </div>
+        </header>
+        <FilmField game={game} state={state} mode={snapCount ? 'replay' : 'live'} />
+      </div>
+    )
+  }
+
   return (
     <div className="film-stage">
       <header>
@@ -35,7 +58,7 @@ export function FilmStage({ game, state, clock, snapCount, onMoveMarker }: {
         <h1>{downDistance(state)}</h1>
         <p className="film-stage__note">The field stays fixed while you compare calls.</p>
       </header>
-      <FilmField game={game} state={state} mode={onMoveMarker ? 'manual' : snapCount ? 'replay' : 'live'} onMoveMarker={onMoveMarker} />
+      <FilmField game={game} state={state} mode="manual" onMoveMarker={onMoveMarker} />
       <footer>
         <span>{offense} on offense</span>
         <span>Ball {yardLineLabel(ballSpot(state), sides)} → {target === 100 ? 'Goal line' : `First down ${yardLineLabel(target, sides)}`}</span>

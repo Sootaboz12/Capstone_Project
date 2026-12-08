@@ -195,6 +195,38 @@ body:has(.page--film) #root { max-width: none; }
 .film-field { display: grid; align-content: center; min-width: 0; margin: 0; }
 .film-stage footer { padding-top: 17px; border-top: 1px solid #466157; color: var(--text-dim); }
 .film-stage footer span:last-child { color: var(--accent); }
+.film-stage--matchup {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+  background: linear-gradient(153deg, #294036 20%, #0f1b19 75%);
+}
+.film-stage .film-matchup-heading {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  min-height: 74px;
+}
+.film-matchup-heading p {
+  color: #a8bdb2;
+  font: 500 11px/14px var(--film-mono);
+  text-transform: uppercase;
+}
+.film-matchup-heading strong {
+  display: block;
+  margin-top: 3px;
+  font: 700 clamp(24px, 2.85vw, 41px)/1.15 var(--sans);
+}
+.film-matchup-heading__away strong { color: #96cfc4; }
+.film-matchup-heading__home { text-align: end; }
+.film-matchup-heading__home strong { color: #e8c999; }
+.film-matchup-heading__situation { text-align: center; }
+.film-matchup-heading__situation h1 {
+  margin-top: 5px;
+  color: #f0f5eb;
+  font: 700 clamp(24px, 2.3vw, 33px)/1.1 var(--sans);
+}
+.film-stage--matchup .film-field svg { max-block-size: 330px; }
+.film-stage--matchup + .film-compare { margin-top: 27px; }
 .film-compare { margin-top: 22px; }
 .film-compare header { min-height: 31px; margin-bottom: 14px; }
 .film-compare__baseline { color: var(--text); font-size: 14px; font-weight: 600; }
@@ -244,6 +276,9 @@ body:has(.page--film) #root { max-width: none; }
   .film-stage { min-height: clamp(275px, calc(100dvh - 390px), 527px); }
 
   .film-field svg { max-block-size: max(180px, calc(100dvh - 570px)); }
+  .film-content:has(> .film-stage--matchup) { grid-template-rows: auto 1fr; }
+  .film-stage--matchup { min-height: clamp(320px, calc(100dvh - 461px), 459px); }
+  .film-stage--matchup .film-field svg { max-block-size: clamp(195px, calc(100dvh - 590px), 330px); }
 
   .film-desk, .film-snaps {
     display: flex;
@@ -252,7 +287,7 @@ body:has(.page--film) #root { max-width: none; }
 
   .film-snaps, .film-snaps__list { flex: 1 1 auto; }
   .film-snaps__list {
-    height: clamp(180px, calc(100dvh - 540px), 326px);
+    height: clamp(180px, calc(100dvh - 475px), 445px);
     min-height: 180px;
   }
 }
