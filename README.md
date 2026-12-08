@@ -94,17 +94,17 @@ Windows PowerShell, use `npm.cmd` for npm commands.
 
 ## Functionality
 
-On the home page, **Past games** opens the latest completed game with recorded
-plays. Use the season, week, and matchup controls to browse other games.
-Use **Previous play** and **Next play** to see model estimates for each replayable
-snap. Replay downloads the schedule and play-by-play data from nflverse and uses
-the saved model. It does not need PostgreSQL.
+NextPlay NFL offers three forecast modes.
 
-Use **Live predictions** to choose a game from the current scoreboard, review
-the live score and situation, and request win-probability estimates for each
-eligible next play. The page also includes a manual-input tab for exploring
-custom game situations. It waits 15 seconds after a successful prediction
-before allowing another.
+- **Past games** opens the latest completed game with recorded snaps. Use
+  **Change game** to browse by season and week. Replay uses nflverse data and
+  does not need PostgreSQL.
+- **Live** shows today's scoreboard. Select an in-progress game and choose
+  **Predict** to estimate win probability by next play call.
+- **Manual input** lets you set up a game situation using the form or drag the
+  ball and first-down markers on the field. Choose **Predict** to compare calls.
+
+Live and manual predictions share a 15-second cooldown after a successful request.
 
 The matchup predictor uses completed regular-season schedules from nflverse to
 compare each team's scoring, record, and home/away performance. Its projected

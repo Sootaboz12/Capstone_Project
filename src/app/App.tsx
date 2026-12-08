@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom'
+import { Navigate, Routes, Route, useMatch } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import Landing from '../pages/Landing'
@@ -11,22 +11,31 @@ import ForgotPassword from '../pages/ForgotPassword'
 import ResetPassword from '../pages/ResetPassword'
 import AuthProvider from '../components/AuthProvider'
 import Predictions from '../pages/Predictions'
-import LiveGamePredictions from '../pages/LiveGamePredictions'
+import FilmRoom from '../pages/FilmRoom'
 
 import './App.css'
 import './auth.css'
 
 function App() {
+  const past = useMatch('/')
+  const live = useMatch('/live-predictions')
+  const manual = useMatch('/manual-input')
+  const inFilmRoom = Boolean(past || live || manual)
+
   return (
     <AuthProvider>
-      <div className="page">
+      <div className={inFilmRoom ? "page page--film" : "page"}>
         <Navbar />
 
         <main>
           <Routes>
-            <Route path="/" element={<Landing />} />
+            <Route element={<FilmRoom />}>
+              <Route index element={null} />
+              <Route path="live-predictions" element={null} />
+              <Route path="manual-input" element={null} />
+            </Route>
+            <Route path="/edition" element={<Landing />} />
             <Route path="/predictor" element={<MatchupPredictor />} />
-            <Route path="/live-predictions" element={<LiveGamePredictions />} />
             <Route path="/standings" element={<Standings />} />
             <Route path="/about" element={<About />} />
 
@@ -37,11 +46,11 @@ function App() {
 
             <Route path="/predictions" element={<Predictions />} />
 
-            <Route path="*" element={<Landing />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
 
-        <Footer />
+        <Footer inFilmRoom={inFilmRoom} />
       </div>
     </AuthProvider>
   )

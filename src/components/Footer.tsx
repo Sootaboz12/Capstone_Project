@@ -1,19 +1,19 @@
-import { Link } from 'react-router-dom'
-
-function Footer() {
+function Footer({ inFilmRoom }: { inFilmRoom: boolean }) {
   return (
     <footer className="footer">
-      <div className="footer__row">
-        <span className="footer__brand">
-          The Spread<span>.</span>
-        </span>
-        <nav>
-          <Link to="/">Home</Link>
-        </nav>
-      </div>
-      <p className="footer__fine">
-        The matchup predictor uses mock team ratings. Past game replay shows model estimates.
-      </p>
+      {inFilmRoom ? (
+        <>
+          <p className="footer__fine">Model win probabilities · NFL play-by-play from nflverse</p>
+          <p className="footer__fine">pp = percentage points</p>
+        </>
+      ) : (
+        <>
+          <div className="footer__row">
+            <span className="footer__brand">The Spread<span>.</span></span>
+          </div>
+          <p className="footer__fine">Past game replay uses NFL play-by-play data from nflverse.</p>
+        </>
+      )}
     </footer>
   )
 }

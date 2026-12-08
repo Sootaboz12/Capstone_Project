@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import TeamCrest from '../components/Teamcrest'
-import { teams, type Team } from '../data/teams'
+import { FilmCalls, FilmScore, FilmStage } from '../components/FilmForecast'
+import type { MoveFieldMarker } from '../components/fieldDrag'
+import { isPredictionMap, offenseName, teamName, type GameState, type GameTeams, type PredictionMap } from '../data/filmRoom'
 import './LiveGamePredictions.css'
 
 interface LiveGameTeam {
@@ -19,19 +20,6 @@ interface LiveGame {
   status: string
   period: number | null
   clock: string | null
-}
-
-interface GameState {
-  game_seconds_remaining: number
-  half_seconds_remaining: number
-  down: number
-  ydstogo: number
-  yardline_100: number
-  score_differential: number
-  posteam_timeouts_remaining: number
-  defteam_timeouts_remaining: number
-  posteam_is_home: boolean
-  posteam_spread: number
 }
 
 type ManualGameState = Omit<GameState, 'half_seconds_remaining'>
@@ -55,22 +43,12 @@ interface ManualPreset {
   inputs: ManualInputs
 }
 
-type PlayType = 'run' | 'pass' | 'punt' | 'field_goal'
-type PredictionMap = Partial<Record<PlayType, number>>
-type PageTab = 'live' | 'manual'
 type PredictionSource = 'live' | 'manual'
 
 const COOLDOWN_MS = 15_000
 const COOLDOWN_STORAGE_KEY = 'live-prediction-cooldown-until'
 const REFRESH_MS = 30_000
-const PLAY_ORDER: PlayType[] = ['run', 'pass', 'punt', 'field_goal']
-const PLAY_LABELS: Record<PlayType, string> = {
-  run: 'Run',
-  pass: 'Pass',
-  punt: 'Punt',
-  field_goal: 'Field goal',
-}
-const ESPN_ABBR_ALIASES: Record<string, string> = { JAC: 'JAX', WSH: 'WAS' }
+const manualTeams: GameTeams = { home_team: 'Home', away_team: 'Away' }
 
 const DEFAULT_MANUAL_INPUTS: ManualInputs = {
   posteamIsHome: true,
@@ -167,29 +145,6 @@ function isGameState(value: unknown): value is GameState {
   )
 }
 
-function isPredictionMap(value: unknown): value is PredictionMap {
-  if (!isRecord(value)) return false
-  const entries = Object.entries(value)
-  return (
-    entries.length > 0 &&
-    entries.every(([play, probability]) => {
-      const playType = PLAY_ORDER.find((allowedPlay) => allowedPlay === play)
-      return (
-        playType !== undefined &&
-        typeof probability === 'number' &&
-        Number.isFinite(probability) &&
-        probability >= 0 &&
-        probability <= 1
-      )
-    })
-  )
-}
-
-function findTeam(abbreviation: string): Team | undefined {
-  const normalizedAbbreviation = ESPN_ABBR_ALIASES[abbreviation] ?? abbreviation
-  return teams.find((team) => team.abbr === normalizedAbbreviation)
-}
-
 function readCooldownUntil(): number {
   try {
     const stored = window.localStorage.getItem(COOLDOWN_STORAGE_KEY)
@@ -249,16 +204,6 @@ function formatOption(game: LiveGame): string {
   return `${matchup} · ${game.state === 'post' ? 'Final' : game.status}`
 }
 
-function formatDown(down: number): string {
-  const suffix = down === 1 ? 'st' : down === 2 ? 'nd' : down === 3 ? 'rd' : 'th'
-  return `${down}${suffix}`
-}
-
-function formatFieldPosition(yardsToGoal: number): string {
-  if (yardsToGoal <= 50) return `Opponent ${yardsToGoal}`
-  return `Own ${100 - yardsToGoal}`
-}
-
 function formatBallPosition(yardsFromOwnGoal: number): string {
   if (yardsFromOwnGoal < 50) return `Own ${yardsFromOwnGoal}`
   if (yardsFromOwnGoal === 50) return 'Midfield'
@@ -290,103 +235,11 @@ function getManualGameState(inputs: ManualInputs): ManualGameState {
   }
 }
 
-function LiveTeamCrest({ abbreviation }: { abbreviation: string }) {
-  const team = findTeam(abbreviation)
-  return team ? (
-    <TeamCrest team={team} size="md" />
-  ) : (
-    <span className="live-predictions__crest-fallback">{abbreviation}</span>
-  )
-}
-
-function ProbabilityPanel({
-  predictions,
-  possessionLabel,
-  loading,
-  error,
-}: {
-  predictions: PredictionMap | null
-  possessionLabel: string
-  loading: boolean
-  error: string | null
-}) {
-  const rankedPlays = PLAY_ORDER
-    .filter((play) => predictions?.[play] !== undefined)
-    .sort((left, right) => (predictions?.[right] ?? 0) - (predictions?.[left] ?? 0))
-  const bestPlay = rankedPlays[0]
-  const bestProbability = bestPlay ? predictions?.[bestPlay] ?? 0 : null
-
-  return (
-    <section className="live-predictions__panel live-predictions__probability-panel" aria-labelledby="win-probability-heading">
-      <h2 id="win-probability-heading">Win probability</h2>
-      {bestPlay && bestProbability !== null ? (
-        <div className="live-predictions__best-result">
-          <strong>{(bestProbability * 100).toFixed(1)}%</strong>
-          <span>
-            Highest estimate for {possessionLabel} if the next play is a {PLAY_LABELS[bestPlay].toLowerCase()}
-          </span>
-          <div className="live-predictions__split-bar" aria-hidden="true">
-            <span style={{ width: `${bestProbability * 100}%` }} />
-            <span style={{ width: `${(1 - bestProbability) * 100}%` }} />
-          </div>
-          <div className="live-predictions__split-labels">
-            <span>{possessionLabel} {(bestProbability * 100).toFixed(1)}%</span>
-            <span>Other team {((1 - bestProbability) * 100).toFixed(1)}%</span>
-          </div>
-        </div>
-      ) : (
-        <div className="live-predictions__best-placeholder" role="status">
-          {loading
-            ? 'Calculating play-specific win probabilities…'
-            : 'Run a prediction to see the win probability for each next-play option.'}
-        </div>
-      )}
-
-      <h3 className="live-predictions__scenario-heading">If the next play is…</h3>
-      {error && <p className="live-predictions__error" role="alert">{error}</p>}
-
-      {rankedPlays.length > 0 ? (
-        <div className="live-predictions__table" role="table" aria-label="Win probability by next play">
-          <div className="live-predictions__table-head" role="row">
-            <span role="columnheader">Play</span>
-            <span role="columnheader">Win prob.</span>
-          </div>
-          {rankedPlays.map((play) => {
-            const probability = predictions?.[play] ?? 0
-            const percentage = probability * 100
-            return (
-              <div className="live-predictions__table-row" role="row" key={play}>
-                <span className="live-predictions__play-name" role="cell">
-                  {PLAY_LABELS[play]}
-                  {play === bestPlay && <span className="live-predictions__best-badge">highest</span>}
-                </span>
-                <span className="live-predictions__play-probability" role="cell">
-                  <span>{percentage.toFixed(1)}%</span>
-                  <span className="live-predictions__probability-track" aria-hidden="true">
-                    <span style={{ width: `${percentage}%` }} />
-                  </span>
-                </span>
-              </div>
-            )
-          })}
-        </div>
-      ) : (
-        !loading && <p className="live-predictions__empty-results">Prediction results will appear here.</p>
-      )}
-
-      <p className="live-predictions__disclaimer">
-        These are conditional model estimates for the team with the ball. They are not additive
-        and are not guarantees.
-      </p>
-    </section>
-  )
-}
-
-function LiveGamePredictions() {
-  const [activeTab, setActiveTab] = useState<PageTab>('live')
+function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
   const [games, setGames] = useState<LiveGame[]>([])
   const [selectedGameId, setSelectedGameId] = useState('')
   const [gamesLoading, setGamesLoading] = useState(true)
+  const [scoreboardRefresh, setScoreboardRefresh] = useState(0)
   const [gamesError, setGamesError] = useState<string | null>(null)
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [gameState, setGameState] = useState<GameState | null>(null)
@@ -395,13 +248,14 @@ function LiveGamePredictions() {
   const [stateErrorGameId, setStateErrorGameId] = useState('')
   const [stateUpdatedAt, setStateUpdatedAt] = useState<number | null>(null)
   const [livePredictions, setLivePredictions] = useState<PredictionMap | null>(null)
-  const [livePredictionsGameId, setLivePredictionsGameId] = useState('')
+  const [livePredictionContext, setLivePredictionContext] = useState('')
   const [manualPredictions, setManualPredictions] = useState<PredictionMap | null>(null)
   const [manualInputs, setManualInputs] = useState<ManualInputs>(DEFAULT_MANUAL_INPUTS)
   const [selectedPreset, setSelectedPreset] = useState('')
   const [livePredictionError, setLivePredictionError] = useState<string | null>(null)
   const [manualPredictionError, setManualPredictionError] = useState<string | null>(null)
-  const [predictionLoading, setPredictionLoading] = useState(false)
+  const [pendingSource, setPendingSource] = useState<PredictionSource>()
+  const predictionLoading = pendingSource !== undefined
   const [cooldownUntil, setCooldownUntil] = useState(readCooldownUntil)
   const [clockNow, setClockNow] = useState(() => Date.now())
   const predictionInFlight = useRef(false)
@@ -410,11 +264,10 @@ function LiveGamePredictions() {
   const selectedGame = games.find((game) => game.id === selectedGameId)
   const selectedEventId = selectedGame?.id ?? ''
   const selectedGameState = selectedGame?.state ?? ''
-  const currentGameState = gameStateId === selectedEventId ? gameState : null
+  const currentGameState = selectedGameState === 'in' && gameStateId === selectedEventId ? gameState : null
   const currentStateError = stateErrorGameId === selectedEventId ? stateError : null
-  const currentLivePredictions =
-    livePredictionsGameId === selectedEventId ? livePredictions : null
-  const currentManualPredictions = manualPredictions
+  const liveContext = JSON.stringify([selectedEventId, currentGameState])
+  const currentLivePredictions = livePredictionContext === liveContext ? livePredictions : null
   const stateLoading = Boolean(
     selectedGameState === 'in' && !currentGameState && !currentStateError,
   )
@@ -427,6 +280,8 @@ function LiveGamePredictions() {
   )
 
   useEffect(() => {
+    if (mode !== 'live') return
+
     const controller = new AbortController()
     let requestPending = false
 
@@ -448,13 +303,12 @@ function LiveGamePredictions() {
           throw new Error('The scoreboard API returned data in an unexpected format.')
         }
 
+        if (controller.signal.aborted) return
         setGames(validGames)
         setSelectedGameId((currentGameId) =>
           validGames.some((game) => game.id === currentGameId)
             ? currentGameId
-            : validGames.find((game) => game.state === 'in')?.id
-              ?? validGames[0]?.id
-              ?? '',
+            : '',
         )
         setGamesError(null)
         setGamesLoading(false)
@@ -475,10 +329,10 @@ function LiveGamePredictions() {
       controller.abort()
       if (timer !== undefined) window.clearInterval(timer)
     }
-  }, [autoRefresh])
+  }, [autoRefresh, mode, scoreboardRefresh])
 
   useEffect(() => {
-    if (selectedGameState !== 'in' || !selectedEventId) return
+    if (mode !== 'live' || selectedGameState !== 'in' || !selectedEventId) return
 
     const controller = new AbortController()
     let requestPending = false
@@ -497,6 +351,7 @@ function LiveGamePredictions() {
           throw new Error('The live game state API returned data in an unexpected format.')
         }
 
+        if (controller.signal.aborted) return
         setGameState(payload.game_state)
         setGameStateId(selectedEventId)
         setStateError(null)
@@ -518,7 +373,7 @@ function LiveGamePredictions() {
       controller.abort()
       if (timer !== undefined) window.clearInterval(timer)
     }
-  }, [autoRefresh, selectedEventId, selectedGameState])
+  }, [autoRefresh, mode, selectedEventId, selectedGameState])
 
   useEffect(() => {
     if (cooldownUntil <= Date.now()) return
@@ -553,7 +408,7 @@ function LiveGamePredictions() {
     if (predictionInFlight.current || Date.now() < cooldownUntilRef.current) return
 
     predictionInFlight.current = true
-    setPredictionLoading(true)
+    setPendingSource(source)
     if (source === 'live') setLivePredictionError(null)
     else setManualPredictionError(null)
 
@@ -566,7 +421,7 @@ function LiveGamePredictions() {
 
       if (source === 'live') {
         setLivePredictions(payload)
-        setLivePredictionsGameId(selectedGameId)
+        setLivePredictionContext(liveContext)
       } else {
         setManualPredictions(payload)
       }
@@ -586,7 +441,7 @@ function LiveGamePredictions() {
       else setManualPredictionError(message)
     } finally {
       predictionInFlight.current = false
-      setPredictionLoading(false)
+      setPendingSource(undefined)
     }
   }
 
@@ -629,10 +484,20 @@ function LiveGamePredictions() {
     setManualPredictionError(null)
   }
 
+  const moveManualMarker: MoveFieldMarker = (marker, yard) => {
+    if (predictionInFlight.current) return
+    if (marker === 'ball') {
+      updateManualInput('ballPosition', Math.max(1, Math.min(99, Math.round(yard))))
+    } else {
+      const maximum = Math.min(50, 100 - manualInputs.ballPosition)
+      updateManualInput('yardsToGo', Math.max(1, Math.min(maximum, Math.round(yard) - manualInputs.ballPosition)))
+    }
+  }
+
   function selectGame(gameId: string) {
     setSelectedGameId(gameId)
     setLivePredictions(null)
-    setLivePredictionsGameId('')
+    setLivePredictionContext('')
     setLivePredictionError(null)
   }
 
@@ -678,396 +543,348 @@ function LiveGamePredictions() {
       second: '2-digit',
     })}`
 
+  const liveTeams = selectedGame && {
+    away_team: selectedGame.away_team.abbreviation,
+    home_team: selectedGame.home_team.abbreviation,
+  }
+
+  const gameSelect = (
+    <label className="film-live-game">
+      Game
+      <select
+        className="live-predictions__select"
+        value={selectedGameId}
+        onChange={(event) => selectGame(event.target.value)}
+        disabled={!games.length || pendingSource === 'live'}
+      >
+        <option value="" disabled>Choose a game…</option>
+        {liveGroups.map((group) => group.games.length > 0 && (
+          <optgroup key={group.key} label={group.label}>
+            {group.games.map((game) => (
+              <option key={game.id} value={game.id}>{formatOption(game)}</option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+  )
+
+  function refreshGames() {
+    setGamesLoading(true)
+    setGamesError(null)
+    setScoreboardRefresh((value) => value + 1)
+  }
+
+  if (mode === 'live' && (!selectedGame || !liveTeams)) {
+    return (
+      <section className="film-library">
+        <h1>Live games</h1>
+        {gamesError && <p role="alert">{gamesError}</p>}
+        {gamesLoading && <p role="status">Loading today&apos;s scoreboard…</p>}
+        {!gamesLoading && !gamesError && !games.length && <p>No games are listed on today&apos;s scoreboard.</p>}
+        <button type="button" className="film-control" onClick={refreshGames}>Refresh games</button>
+        {games.length > 0 && <div className="film-library__filters">{gameSelect}</div>}
+      </section>
+    )
+  }
+
+  if (mode === 'live' && selectedGame && liveTeams) {
+    const gameStatus = selectedGame.state === 'pre'
+      ? 'This game has not started. Live situation and predictions will be available at kickoff.'
+      : selectedGame.state === 'post'
+        ? 'This game is final. Live predictions are no longer available.'
+        : stateLoading ? 'Loading live situation…' : currentStateError ?? 'Waiting for a valid live possession.'
+
+    return (
+      <article className="film-replay film-replay--live">
+        <section className="film-desk" aria-labelledby="live-game-heading">
+          <p className="film-kicker">Live</p>
+          <h2 id="live-game-heading">{teamName(liveTeams.away_team)} vs. {teamName(liveTeams.home_team)}</h2>
+          <FilmScore game={liveTeams} awayScore={selectedGame.away_score} homeScore={selectedGame.home_score}
+            offense={possessionTeam?.abbreviation} />
+          {gamesError && <p className="live-predictions__error" role="alert">{gamesError}</p>}
+          <div className="film-live-controls">
+            {gameSelect}
+            <button type="button" className="film-control" disabled={liveButtonDisabled} onClick={predictLiveGame}>
+              {pendingSource === 'live' ? 'Predicting…' : secondsUntilNextPrediction > 0 ? `Wait ${secondsUntilNextPrediction}s` : 'Predict'}
+            </button>
+            <label className="live-predictions__auto-refresh">
+              <input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />
+              Auto-refresh every 30 s
+            </label>
+            <button type="button" className="film-control" onClick={() => {
+              selectGame('')
+              refreshGames()
+            }}>Browse games</button>
+          </div>
+          {secondsUntilNextPrediction > 0 && (
+            <div
+              className="live-predictions__cooldown"
+              role="progressbar"
+              aria-label="Prediction cooldown"
+              aria-valuemin={0}
+              aria-valuemax={15}
+              aria-valuenow={15 - secondsUntilNextPrediction}
+            >
+              <span style={{ width: `${((15 - secondsUntilNextPrediction) / 15) * 100}%` }} />
+            </div>
+          )}
+          {currentGameState && possessionTeam && (
+            <dl className="live-predictions__details">
+              <div>
+                <dt>Timeouts</dt>
+                <dd>{possessionTeam.abbreviation} {offenseTimeouts} · {currentGameState.posteam_is_home ? liveTeams.away_team : liveTeams.home_team} {defenseTimeouts}</dd>
+              </div>
+              <div>
+                <dt>Pre-game spread</dt>
+                <dd>{homeSpread === null ? 'Unavailable' : formatSpread(liveTeams.home_team, homeSpread)}</dd>
+              </div>
+            </dl>
+          )}
+          {currentGameState && <span className="live-predictions__updated">{updatedTime}</span>}
+        </section>
+        <div className="film-content">
+          {currentGameState ? (
+            <FilmStage game={liveTeams} state={currentGameState}
+              clock={[formatPeriod(selectedGame.period), selectedGame.clock].filter(Boolean).join(' · ') || 'Clock unavailable'} />
+          ) : (
+            <section className="film-library film-library--status">
+              <h1>{selectedGame.name}</h1>
+              <p role={currentStateError ? 'alert' : 'status'}>{gameStatus}</p>
+            </section>
+          )}
+          {currentGameState && (
+            <FilmCalls down={currentGameState.down} offense={offenseName(liveTeams, currentGameState)}
+              predictions={currentLivePredictions} loading={pendingSource === 'live'}
+              error={livePredictionError}
+              waitingMessage={liveReady ? 'Select Predict to calculate win probabilities.' : undefined} />
+          )}
+        </div>
+      </article>
+    )
+  }
+
   return (
-    <section className="live-predictions-page">
-      <div className="live-predictions__content">
-        <header className="live-predictions__heading">
-          <p>NextPlay NFL</p>
-          <h1>Live game predictions</h1>
-          <span>Compare next-play win probabilities or explore a custom game situation.</span>
-        </header>
-        <div className="live-predictions__tabs" role="tablist" aria-label="Prediction mode">
-          <button
-            type="button"
-            role="tab"
-            id="manual-tab"
-            aria-selected={activeTab === 'manual'}
-            aria-controls="manual-panel"
-            className={activeTab === 'manual' ? 'is-active' : ''}
-            onClick={() => setActiveTab('manual')}
+    <article className="film-replay film-replay--manual">
+      <form className="film-desk" onSubmit={predictManualState}>
+        <h2 className="film-kicker">Game situation</h2>
+        <fieldset className="live-predictions__fieldset" disabled={predictionLoading}>
+          <label className="live-predictions__field-label" htmlFor="manual-preset">Start from an example</label>
+          <select
+            id="manual-preset"
+            className="live-predictions__select"
+            value={selectedPreset}
+            onChange={(event) => selectPreset(event.target.value)}
           >
-            Manual input
+            <option value="">Choose a preset…</option>
+            {MANUAL_PRESETS.map((preset) => (
+              <option key={preset.id} value={preset.id}>{preset.label}</option>
+            ))}
+          </select>
+
+          <div className="live-predictions__manual-grid">
+            <label className="live-predictions__input-group" htmlFor="manual-possession">
+              <span>Team with the ball</span>
+              <select
+                id="manual-possession"
+                className="live-predictions__select"
+                value={manualInputs.posteamIsHome ? 'home' : 'away'}
+                onChange={(event) => updateManualInput('posteamIsHome', event.target.value === 'home')}
+              >
+                <option value="home">Home</option>
+                <option value="away">Away</option>
+              </select>
+            </label>
+            <label className="live-predictions__input-group" htmlFor="manual-down">
+              <span>Down</span>
+              <select
+                id="manual-down"
+                className="live-predictions__select"
+                value={manualInputs.down}
+                onChange={(event) => updateManualInput('down', Number(event.target.value))}
+              >
+                {[1, 2, 3, 4].map((down) => (
+                  <option key={down} value={down}>{down}</option>
+                ))}
+              </select>
+            </label>
+            <label className="live-predictions__input-group" htmlFor="manual-quarter">
+              <span>Quarter</span>
+              <select
+                id="manual-quarter"
+                className="live-predictions__select"
+                value={manualInputs.quarter}
+                onChange={(event) => updateManualInput('quarter', Number(event.target.value))}
+              >
+                {[1, 2, 3, 4].map((quarter) => (
+                  <option key={quarter} value={quarter}>{quarter}{quarter === 1 ? 'st' : quarter === 2 ? 'nd' : quarter === 3 ? 'rd' : 'th'}</option>
+                ))}
+              </select>
+            </label>
+            <div className="live-predictions__input-group">
+              <label htmlFor="manual-time">
+                <span>Time left in quarter</span>
+                <output>{formatClock(manualInputs.secondsRemaining)}</output>
+              </label>
+              <input
+                id="manual-time"
+                type="range"
+                min="0"
+                max="900"
+                step="5"
+                value={manualInputs.secondsRemaining}
+                onChange={(event) => updateManualInput('secondsRemaining', Number(event.target.value))}
+              />
+            </div>
+          </div>
+
+          <div className="live-predictions__range-group">
+            <label htmlFor="manual-ball-position">
+              <span>Ball on</span>
+              <output>{formatBallPosition(manualInputs.ballPosition)}</output>
+            </label>
+            <input
+              id="manual-ball-position"
+              type="range"
+              min="1"
+              max="99"
+              step="1"
+              value={manualInputs.ballPosition}
+              onChange={(event) => updateManualInput('ballPosition', Number(event.target.value))}
+            />
+            <small>Own end zone is on the left.</small>
+          </div>
+
+          <div className="live-predictions__range-group">
+            <label htmlFor="manual-yards-to-go">
+              <span>Yards to go</span>
+              <output>{manualInputs.yardsToGo}</output>
+            </label>
+            <input
+              id="manual-yards-to-go"
+              type="range"
+              min="1"
+              max={Math.min(50, 100 - manualInputs.ballPosition)}
+              step="1"
+              value={manualInputs.yardsToGo}
+              onChange={(event) => updateManualInput('yardsToGo', Number(event.target.value))}
+            />
+            <small>Capped at the goal line.</small>
+          </div>
+
+          <div className="live-predictions__range-group">
+            <label htmlFor="manual-score-differential">
+              <span>Score: team with the ball leads by</span>
+              <output>{manualInputs.scoreDifferential > 0 ? '+' : ''}{manualInputs.scoreDifferential}</output>
+            </label>
+            <input
+              id="manual-score-differential"
+              type="range"
+              min="-30"
+              max="30"
+              step="1"
+              value={manualInputs.scoreDifferential}
+              onChange={(event) => updateManualInput('scoreDifferential', Number(event.target.value))}
+            />
+            <small>Negative values mean the offense is trailing.</small>
+          </div>
+
+          <div className="live-predictions__manual-grid live-predictions__timeouts">
+            <div className="live-predictions__input-group">
+              <label htmlFor="manual-offense-timeouts">
+                <span>Offense timeouts</span>
+                <output>{manualInputs.posteamTimeouts}</output>
+              </label>
+              <input
+                id="manual-offense-timeouts"
+                type="range"
+                min="0"
+                max="3"
+                step="1"
+                value={manualInputs.posteamTimeouts}
+                onChange={(event) => updateManualInput('posteamTimeouts', Number(event.target.value))}
+              />
+            </div>
+            <div className="live-predictions__input-group">
+              <label htmlFor="manual-defense-timeouts">
+                <span>Defense timeouts</span>
+                <output>{manualInputs.defteamTimeouts}</output>
+              </label>
+              <input
+                id="manual-defense-timeouts"
+                type="range"
+                min="0"
+                max="3"
+                step="1"
+                value={manualInputs.defteamTimeouts}
+                onChange={(event) => updateManualInput('defteamTimeouts', Number(event.target.value))}
+              />
+            </div>
+          </div>
+
+          <div className="live-predictions__range-group">
+            <label htmlFor="manual-home-spread">
+              <span>Pre-game spread</span>
+              <output>{formatSpread('Home', manualInputs.homeSpread)}</output>
+            </label>
+            <input
+              id="manual-home-spread"
+              type="range"
+              min="-14"
+              max="14"
+              step="0.5"
+              value={manualInputs.homeSpread}
+              onChange={(event) => updateManualInput('homeSpread', Number(event.target.value))}
+            />
+            <small>Positive values favor the home team.</small>
+          </div>
+        </fieldset>
+
+        <div className="live-predictions__manual-actions">
+          <button
+            type="submit"
+            className="live-predictions__action-button"
+            disabled={manualButtonDisabled}
+          >
+            {pendingSource === 'manual'
+              ? 'Predicting…'
+              : secondsUntilNextPrediction > 0
+                ? `Wait ${secondsUntilNextPrediction}s`
+                : 'Predict'}
           </button>
           <button
             type="button"
-            role="tab"
-            id="live-tab"
-            aria-selected={activeTab === 'live'}
-            aria-controls="live-panel"
-            className={activeTab === 'live' ? 'is-active' : ''}
-            onClick={() => setActiveTab('live')}
+            className="live-predictions__reset-button"
+            onClick={resetManualInputs}
+            disabled={predictionLoading}
           >
-            Live game
+            Reset
           </button>
         </div>
 
-        {activeTab === 'live' ? (
-          <div id="live-panel" role="tabpanel" aria-labelledby="live-tab" className="live-predictions__columns">
-            <section className="live-predictions__panel live-predictions__game-panel" aria-labelledby="choose-game-heading">
-              <h2 id="choose-game-heading">Choose a game</h2>
-              <label className="live-predictions__field-label" htmlFor="live-game-select">Game</label>
-              <select
-                id="live-game-select"
-                className="live-predictions__select"
-                value={selectedGameId}
-                onChange={(event) => selectGame(event.target.value)}
-                disabled={gamesLoading && games.length === 0}
-              >
-                <option value="" disabled>Choose a game…</option>
-                {liveGroups.map((group) => group.games.length > 0 && (
-                  <optgroup key={group.key} label={group.label}>
-                    {group.games.map((game) => (
-                      <option key={game.id} value={game.id}>{formatOption(game)}</option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-
-              {gamesError && <p className="live-predictions__error" role="alert">{gamesError}</p>}
-              {gamesLoading && games.length === 0 ? (
-                <p className="live-predictions__message" role="status">Loading today&apos;s scoreboard…</p>
-              ) : selectedGame ? (
-                <>
-                  <div className="live-predictions__scoreboard">
-                    <div className="live-predictions__score-team">
-                      <LiveTeamCrest abbreviation={selectedGame.away_team.abbreviation} />
-                      <span>{selectedGame.away_team.abbreviation}</span>
-                      <strong>{selectedGame.away_score}</strong>
-                      {possessionTeam?.abbreviation === selectedGame.away_team.abbreviation && (
-                        <span className="live-predictions__ball-marker">● ball</span>
-                      )}
-                    </div>
-                    <div className="live-predictions__score-clock">
-                      <span>{selectedGame.state === 'in' ? formatPeriod(selectedGame.period) : selectedGame.status}</span>
-                      {selectedGame.state === 'in' && <span>{selectedGame.clock}</span>}
-                    </div>
-                    <div className="live-predictions__score-team">
-                      <LiveTeamCrest abbreviation={selectedGame.home_team.abbreviation} />
-                      <span>{selectedGame.home_team.abbreviation}</span>
-                      <strong>{selectedGame.home_score}</strong>
-                      {possessionTeam?.abbreviation === selectedGame.home_team.abbreviation && (
-                        <span className="live-predictions__ball-marker">● ball</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {selectedGame.state === 'in' ? (
-                    stateLoading ? (
-                      <p className="live-predictions__message" role="status">Loading live situation…</p>
-                    ) : currentGameState && possessionTeam ? (
-                      <dl className="live-predictions__details">
-                        <div>
-                          <dt>Situation</dt>
-                          <dd>{formatDown(currentGameState.down)} &amp; {currentGameState.ydstogo}, ball on {formatFieldPosition(currentGameState.yardline_100)}</dd>
-                        </div>
-                        <div>
-                          <dt>Timeouts</dt>
-                          <dd>{possessionTeam.abbreviation} {offenseTimeouts} · {possessionTeam.abbreviation === selectedGame.home_team.abbreviation ? selectedGame.away_team.abbreviation : selectedGame.home_team.abbreviation} {defenseTimeouts}</dd>
-                        </div>
-                        <div>
-                          <dt>Pre-game spread</dt>
-                          <dd>{homeSpread === null ? 'Unavailable' : formatSpread(selectedGame.home_team.abbreviation, homeSpread)}</dd>
-                        </div>
-                      </dl>
-                    ) : (
-                      <p className="live-predictions__message" role={currentStateError ? 'alert' : 'status'}>
-                        {currentStateError ?? 'Waiting for a valid live possession.'}
-                      </p>
-                    )
-                  ) : (
-                    <p className="live-predictions__message">
-                      {selectedGame.state === 'pre'
-                        ? 'This game has not started. Live situation and predictions will be available at kickoff.'
-                        : 'This game is final. Live predictions are no longer available.'}
-                    </p>
-                  )}
-                </>
-              ) : (
-                <p className="live-predictions__message">
-                  {gamesError ? 'The scoreboard could not be loaded.' : 'No games are listed on today’s scoreboard.'}
-                </p>
-              )}
-
-              <div className="live-predictions__actions">
-                <button
-                  type="button"
-                  className="live-predictions__action-button"
-                  disabled={liveButtonDisabled}
-                  onClick={predictLiveGame}
-                >
-                  {predictionLoading && activeTab === 'live'
-                    ? 'Predicting…'
-                    : secondsUntilNextPrediction > 0
-                      ? `Wait ${secondsUntilNextPrediction}s`
-                      : 'Predict'}
-                </button>
-                <label className="live-predictions__auto-refresh">
-                  <input
-                    type="checkbox"
-                    checked={autoRefresh}
-                    onChange={(event) => setAutoRefresh(event.target.checked)}
-                  />
-                  Auto-refresh every 30 s
-                </label>
-                <span className="live-predictions__updated">{updatedTime}</span>
-              </div>
-
-              {secondsUntilNextPrediction > 0 && (
-                <div
-                  className="live-predictions__cooldown"
-                  role="progressbar"
-                  aria-label="Prediction cooldown"
-                  aria-valuemin={0}
-                  aria-valuemax={15}
-                  aria-valuenow={15 - secondsUntilNextPrediction}
-                >
-                  <span style={{ width: `${((15 - secondsUntilNextPrediction) / 15) * 100}%` }} />
-                </div>
-              )}
-              <p className="live-predictions__note">
-                Scoreboard and game state come from the live feed; the pre-game line is taken from the odds feed or schedule.
-              </p>
-            </section>
-
-            <ProbabilityPanel
-              predictions={currentLivePredictions}
-              possessionLabel={possessionTeam?.abbreviation ?? 'Team with the ball'}
-              loading={predictionLoading && activeTab === 'live'}
-              error={livePredictionError}
-            />
-          </div>
-        ) : (
-          <div id="manual-panel" role="tabpanel" aria-labelledby="manual-tab" className="live-predictions__columns">
-            <form className="live-predictions__panel live-predictions__manual-panel" onSubmit={predictManualState}>
-              <h2>Game situation</h2>
-              <fieldset className="live-predictions__fieldset" disabled={predictionLoading}>
-                <label className="live-predictions__field-label" htmlFor="manual-preset">Start from an example</label>
-                <select
-                  id="manual-preset"
-                  className="live-predictions__select"
-                  value={selectedPreset}
-                  onChange={(event) => selectPreset(event.target.value)}
-                >
-                  <option value="">Choose a preset…</option>
-                  {MANUAL_PRESETS.map((preset) => (
-                    <option key={preset.id} value={preset.id}>{preset.label}</option>
-                  ))}
-                </select>
-
-                <div className="live-predictions__manual-grid">
-                  <label className="live-predictions__input-group" htmlFor="manual-possession">
-                    <span>Team with the ball</span>
-                    <select
-                      id="manual-possession"
-                      className="live-predictions__select"
-                      value={manualInputs.posteamIsHome ? 'home' : 'away'}
-                      onChange={(event) => updateManualInput('posteamIsHome', event.target.value === 'home')}
-                    >
-                      <option value="home">Home team</option>
-                      <option value="away">Away team</option>
-                    </select>
-                  </label>
-                  <label className="live-predictions__input-group" htmlFor="manual-down">
-                    <span>Down</span>
-                    <select
-                      id="manual-down"
-                      className="live-predictions__select"
-                      value={manualInputs.down}
-                      onChange={(event) => updateManualInput('down', Number(event.target.value))}
-                    >
-                      {[1, 2, 3, 4].map((down) => (
-                        <option key={down} value={down}>{down}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="live-predictions__input-group" htmlFor="manual-quarter">
-                    <span>Quarter</span>
-                    <select
-                      id="manual-quarter"
-                      className="live-predictions__select"
-                      value={manualInputs.quarter}
-                      onChange={(event) => updateManualInput('quarter', Number(event.target.value))}
-                    >
-                      {[1, 2, 3, 4].map((quarter) => (
-                        <option key={quarter} value={quarter}>{quarter}{quarter === 1 ? 'st' : quarter === 2 ? 'nd' : quarter === 3 ? 'rd' : 'th'}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="live-predictions__input-group">
-                    <label htmlFor="manual-time">
-                      <span>Time left in quarter</span>
-                      <output>{formatClock(manualInputs.secondsRemaining)}</output>
-                    </label>
-                    <input
-                      id="manual-time"
-                      type="range"
-                      min="0"
-                      max="900"
-                      step="5"
-                      value={manualInputs.secondsRemaining}
-                      onChange={(event) => updateManualInput('secondsRemaining', Number(event.target.value))}
-                    />
-                  </div>
-                </div>
-
-                <div className="live-predictions__range-group">
-                  <label htmlFor="manual-ball-position">
-                    <span>Ball on</span>
-                    <output>{formatBallPosition(manualInputs.ballPosition)}</output>
-                  </label>
-                  <input
-                    id="manual-ball-position"
-                    type="range"
-                    min="1"
-                    max="99"
-                    step="1"
-                    value={manualInputs.ballPosition}
-                    onChange={(event) => updateManualInput('ballPosition', Number(event.target.value))}
-                  />
-                  <small>Own end zone on the left, opponent&apos;s end zone on the right.</small>
-                </div>
-
-                <div className="live-predictions__range-group">
-                  <label htmlFor="manual-yards-to-go">
-                    <span>Yards to go</span>
-                    <output>{manualInputs.yardsToGo}</output>
-                  </label>
-                  <input
-                    id="manual-yards-to-go"
-                    type="range"
-                    min="1"
-                    max={Math.min(50, 100 - manualInputs.ballPosition)}
-                    step="1"
-                    value={manualInputs.yardsToGo}
-                    onChange={(event) => updateManualInput('yardsToGo', Number(event.target.value))}
-                  />
-                  <small>Limited to the distance to the end zone (goal to go).</small>
-                </div>
-
-                <div className="live-predictions__range-group">
-                  <label htmlFor="manual-score-differential">
-                    <span>Score: team with the ball leads by</span>
-                    <output>{manualInputs.scoreDifferential > 0 ? '+' : ''}{manualInputs.scoreDifferential}</output>
-                  </label>
-                  <input
-                    id="manual-score-differential"
-                    type="range"
-                    min="-30"
-                    max="30"
-                    step="1"
-                    value={manualInputs.scoreDifferential}
-                    onChange={(event) => updateManualInput('scoreDifferential', Number(event.target.value))}
-                  />
-                  <small>Negative means the team with the ball is trailing.</small>
-                </div>
-
-                <div className="live-predictions__manual-grid live-predictions__timeouts">
-                  <div className="live-predictions__input-group">
-                    <label htmlFor="manual-offense-timeouts">
-                      <span>Timeouts, team with the ball</span>
-                      <output>{manualInputs.posteamTimeouts}</output>
-                    </label>
-                    <input
-                      id="manual-offense-timeouts"
-                      type="range"
-                      min="0"
-                      max="3"
-                      step="1"
-                      value={manualInputs.posteamTimeouts}
-                      onChange={(event) => updateManualInput('posteamTimeouts', Number(event.target.value))}
-                    />
-                  </div>
-                  <div className="live-predictions__input-group">
-                    <label htmlFor="manual-defense-timeouts">
-                      <span>Timeouts, defense</span>
-                      <output>{manualInputs.defteamTimeouts}</output>
-                    </label>
-                    <input
-                      id="manual-defense-timeouts"
-                      type="range"
-                      min="0"
-                      max="3"
-                      step="1"
-                      value={manualInputs.defteamTimeouts}
-                      onChange={(event) => updateManualInput('defteamTimeouts', Number(event.target.value))}
-                    />
-                  </div>
-                </div>
-
-                <div className="live-predictions__range-group">
-                  <label htmlFor="manual-home-spread">
-                    <span>Pre-game spread</span>
-                    <output>{formatSpread('Home', manualInputs.homeSpread)}</output>
-                  </label>
-                  <input
-                    id="manual-home-spread"
-                    type="range"
-                    min="-14"
-                    max="14"
-                    step="0.5"
-                    value={manualInputs.homeSpread}
-                    onChange={(event) => updateManualInput('homeSpread', Number(event.target.value))}
-                  />
-                  <small>From the home team&apos;s side; positive means the home team was favored.</small>
-                </div>
-              </fieldset>
-
-              <div className="live-predictions__manual-actions">
-                <button
-                  type="submit"
-                  className="live-predictions__action-button"
-                  disabled={manualButtonDisabled}
-                >
-                  {predictionLoading && activeTab === 'manual'
-                    ? 'Predicting…'
-                    : secondsUntilNextPrediction > 0
-                      ? `Wait ${secondsUntilNextPrediction}s`
-                      : 'Predict'}
-                </button>
-                <button
-                  type="button"
-                  className="live-predictions__reset-button"
-                  onClick={resetManualInputs}
-                  disabled={predictionLoading}
-                >
-                  Reset
-                </button>
-              </div>
-
-              {secondsUntilNextPrediction > 0 && (
-                <div
-                  className="live-predictions__cooldown"
-                  role="progressbar"
-                  aria-label="Prediction cooldown"
-                  aria-valuemin={0}
-                  aria-valuemax={15}
-                  aria-valuenow={15 - secondsUntilNextPrediction}
-                >
-                  <span style={{ width: `${((15 - secondsUntilNextPrediction) / 15) * 100}%` }} />
-                </div>
-              )}
-            </form>
-
-            <ProbabilityPanel
-              predictions={currentManualPredictions}
-              possessionLabel={manualInputs.posteamIsHome ? 'Home' : 'Away'}
-              loading={predictionLoading && activeTab === 'manual'}
-              error={manualPredictionError}
-            />
+        {secondsUntilNextPrediction > 0 && (
+          <div
+            className="live-predictions__cooldown"
+            role="progressbar"
+            aria-label="Prediction cooldown"
+            aria-valuemin={0}
+            aria-valuemax={15}
+            aria-valuenow={15 - secondsUntilNextPrediction}
+          >
+            <span style={{ width: `${((15 - secondsUntilNextPrediction) / 15) * 100}%` }} />
           </div>
         )}
+      </form>
+
+      <div className="film-content">
+        <FilmStage game={manualTeams} state={getManualGameState(manualInputs)}
+          clock={`Q${manualInputs.quarter} · ${formatClock(manualInputs.secondsRemaining)}`}
+          onMoveMarker={moveManualMarker} />
+        <FilmCalls down={manualInputs.down} offense={manualInputs.posteamIsHome ? 'Home team' : 'Away team'}
+          predictions={manualPredictions} loading={pendingSource === 'manual'}
+          error={manualPredictionError} waitingMessage="Select Predict to calculate win probabilities." />
       </div>
-    </section>
+    </article>
   )
 }
 

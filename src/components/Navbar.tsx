@@ -1,41 +1,30 @@
 import { useState } from 'react'
-import {
-  NavLink,
-  useLocation,
-  useNavigate
-} from 'react-router-dom'
-
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../libs/supabase'
 
-const LINKS = [
-  { to: '/', label: 'Home' },
-  { to: '/live-predictions', label: 'Live predictions' },
+const links = [
+  { to: '/', label: 'Past games' },
+  { to: '/live-predictions', label: 'Live' },
+  { to: '/manual-input', label: 'Manual input' },
 ]
 
 function Navbar() {
-  const [open, setOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
-
   const location = useLocation()
   const navigate = useNavigate()
-
   const { user, loading } = useAuth()
 
   const isAuthPage = [
     '/login',
     '/signup',
     '/forgot-password',
-    '/reset-password'
+    '/reset-password',
   ].includes(location.pathname)
 
   async function handleLogout() {
-    const { error } = await supabase.auth.signOut({
-      scope: 'local'
-    })
-
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
     setAccountOpen(false)
-    setOpen(false)
 
     if (error) {
       console.error(error.message)
@@ -48,109 +37,38 @@ function Navbar() {
 
   return (
     <header className="navbar">
-      <NavLink
-        to="/"
-        className="navbar__brand"
-        onClick={() => setOpen(false)}
-      >
-        <svg
-          viewBox="0 0 40 40"
-          className="navbar__mark"
-          aria-hidden="true"
-        >
-          <ellipse
-            cx="20"
-            cy="20"
-            rx="17"
-            ry="12"
-            className="navbar__mark-fill"
-          />
-
-          <path
-            d="M6 20 H34 M14 15 V25 M20 13 V27 M26 15 V25"
-            className="navbar__mark-lace"
-          />
-        </svg>
-
-        <span className="navbar__wordmark">
-          The Spread<span className="navbar__dot">.</span>
-        </span>
+      <NavLink to="/" className="navbar__brand" onClick={() => setAccountOpen(false)}>
+        <span className="navbar__wordmark">The Spread<span className="navbar__dot">.</span></span>
+        <span className="navbar__film-label">Next-play forecast</span>
       </NavLink>
 
-      <button
-        type="button"
-        className="navbar__toggle"
-        aria-label="Toggle navigation menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span />
-        <span />
-        <span />
-      </button>
-
-      <nav className={`navbar__links${open ? ' is-open' : ''}`}>
-        {LINKS.map((link) => (
-          <NavLink
-            key={link.to}
-            to={link.to}
-            end={link.to === '/'}
-            onClick={() => {
-              setOpen(false)
-              setAccountOpen(false)
-            }}
-            className={({ isActive }) =>
-              isActive ? 'is-active' : ''
-            }
-          >
-            {link.label}
+      <nav className="navbar__modes" aria-label="Forecast mode">
+        {links.map(({ to, label }) => (
+          <NavLink key={to} to={to} end onClick={() => setAccountOpen(false)}>
+            {label}
           </NavLink>
         ))}
+      </nav>
 
+      <div className="navbar__session">
         {!loading && !user && !isAuthPage && (
-          <NavLink
-            to="/login"
-            className="navbar__cta"
-            onClick={() => setOpen(false)}
-          >
-            Log in
-          </NavLink>
+          <NavLink to="/login" className="navbar__account-button">Log in</NavLink>
         )}
-
         {!loading && user && (
           <div className="navbar__account">
-            <button
-              type="button"
-              className="navbar__account-button"
-              aria-expanded={accountOpen}
-              onClick={() => setAccountOpen((v) => !v)}
-            >
+            <button type="button" className="navbar__account-button"
+              aria-expanded={accountOpen} onClick={() => setAccountOpen((open) => !open)}>
               {user.email ?? 'Account'} ▾
             </button>
-
             {accountOpen && (
               <div className="navbar__account-menu">
-                <NavLink
-                  to="/predictions"
-                  onClick={() => {
-                    setAccountOpen(false)
-                    setOpen(false)
-                  }}
-                >
-                  Saved predictions
-                </NavLink>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                >
-                  Log out
-                </button>
+                <NavLink to="/predictions" onClick={() => setAccountOpen(false)}>Saved predictions</NavLink>
+                <button type="button" onClick={handleLogout}>Log out</button>
               </div>
             )}
           </div>
         )}
-      </nav>
+      </div>
     </header>
   )
 }

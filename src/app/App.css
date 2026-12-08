@@ -15,9 +15,9 @@ main {
 /* ---------- Navbar ---------- */
 
 .navbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
   padding: 18px clamp(16px, 4vw, 32px);
   position: sticky;
@@ -36,21 +36,6 @@ main {
   flex-shrink: 0;
 }
 
-.navbar__mark {
-  width: 30px;
-  height: 30px;
-}
-
-.navbar__mark-fill {
-  fill: var(--accent);
-}
-
-.navbar__mark-lace {
-  stroke: var(--navbar);
-  stroke-width: 1.6;
-  fill: none;
-}
-
 .navbar__wordmark {
   font-family: var(--display);
   font-style: italic;
@@ -62,93 +47,47 @@ main {
   color: var(--accent);
 }
 
-.navbar__toggle {
-  display: none;
-  flex-direction: column;
-  gap: 5px;
-  padding: 8px;
-
-  span {
-    width: 22px;
-    height: 2px;
-    background: var(--text);
-    border-radius: 2px;
-  }
+.navbar__film-label {
+  color: var(--text-dim);
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 
-.navbar__links {
+.navbar__modes {
   display: flex;
   align-items: center;
-  gap: clamp(16px, 2.4vw, 28px);
-
-  a {
-    font-size: 15px;
-    color: var(--text-dim);
-    text-decoration: none;
-    padding: 6px 2px;
-    border-bottom: 2px solid transparent;
-    transition: color 0.2s, border-color 0.2s;
-
-    &:hover {
-      color: var(--text);
-    }
-
-    &.is-active {
-      color: var(--text);
-      border-color: var(--accent);
-    }
-  }
+  gap: clamp(8px, 1.5vw, 24px);
 }
 
-.navbar__links .navbar__cta {
-  padding: 9px 18px !important;
-  border-radius: 8px;
-  background: var(--accent-tint);
-  color: var(--text) !important;
+.navbar__modes a {
+  padding: 8px;
+  border-bottom: 2px solid transparent;
+  color: var(--text-dim);
+  font-size: 14px;
   font-weight: 600;
-  border: 1px solid rgba(78, 111, 184, 0.45);
-  transition: background 0.2s;
-
-  &:hover {
-    background: var(--accent) !important;
-    color: var(--text) !important;
-    border-color: var(--accent);
-  }
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-@media (max-width: 760px) {
-  .navbar__toggle {
-    display: flex;
-  }
+.navbar__modes a:hover,
+.navbar__modes a[aria-current='page'] {
+  color: var(--text);
+}
 
-  .navbar__links {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-    background: var(--navbar);
-    border-bottom: 1px solid var(--line);
-    max-height: 0;
-    overflow: hidden;
-    transition: max-height 0.3s ease;
+.navbar__modes a[aria-current='page'] {
+  border-color: var(--accent);
+}
 
-    a {
-      padding: 14px clamp(16px, 4vw, 32px);
-      border-bottom: 1px solid var(--line);
-      width: 100%;
-    }
+.navbar__session {
+  justify-self: end;
+  text-align: right;
+}
 
-    &.is-open {
-      max-height: 320px;
-    }
-  }
-
-  .navbar__cta {
-    margin: 12px clamp(16px, 4vw, 32px);
-  }
+.navbar__session > a {
+  display: inline-block;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 /* ---------- Team crest (shared) ---------- */
@@ -428,77 +367,6 @@ main {
   .trending__arrow {
     display: none;
   }
-}
-
-/* ---------- Past game replay ---------- */
-
-.replay {
-  margin-top: 24px;
-  background: var(--panel);
-  border-radius: 22px;
-  padding: clamp(20px, 4vw, 44px);
-}
-
-.replay label {
-  display: grid;
-  gap: 6px;
-  width: fit-content;
-  max-width: 100%;
-  font-weight: 600;
-}
-
-.replay select {
-  max-width: 100%;
-}
-
-.replay__filters,
-.replay__controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: 12px;
-}
-
-.replay__play {
-  margin-top: 20px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.replay__controls button:disabled {
-  opacity: 0.5;
-  cursor: default;
-  transform: none;
-}
-
-.replay__situation {
-  margin: 20px 0;
-}
-
-.replay__situation p {
-  margin: 4px 0;
-}
-
-.replay__predictions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
-  gap: 10px;
-  max-width: 560px;
-  margin: 10px 0 0;
-}
-
-.replay__predictions div {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-
-.replay__predictions dd {
-  margin: 4px 0 0;
-  font-size: 1.4rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Team grid + cascade ---------- */

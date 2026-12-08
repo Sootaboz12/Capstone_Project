@@ -1,23 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { FilmCalls, FilmScore, FilmStage } from './FilmForecast'
+import {
+  ballSpot, downDistance, isPredictionMap, offenseName, possessionTeams, quarterLabel, teamName, yardLineLabel,
+  type GameState, type GameTeams, type PredictionMap,
+} from '../data/filmRoom'
+import snapDot from '../app/assets/film-room/snap-dot.svg'
 
-interface PastGame {
+interface PastGame extends GameTeams {
   game_id: string
   week: number
   gameday: string
-  away_team: string
-  home_team: string
-}
-
-interface GameState {
-  game_seconds_remaining: number
-  half_seconds_remaining: number
-  down: number
-  ydstogo: number
-  yardline_100: number
-  score_differential: number
-  posteam_timeouts_remaining: number
-  defteam_timeouts_remaining: number
-  posteam_is_home: boolean
+  gametime?: string | null
 }
 
 interface PastPlay {
@@ -35,147 +28,157 @@ interface AvailableReplay {
   plays: PastPlay[]
 }
 
-const playLabels = {
-  run: 'Run',
-  pass: 'Pass',
-  punt: 'Punt',
-  field_goal: 'Field goal',
-}
-type Prediction = Partial<Record<keyof typeof playLabels, number>>
-
 type Request<T> = { status: 'loading' } | { status: 'error' } | { status: 'success'; data: T }
 
-function useReplayRequest<T>(url: string, state?: GameState, enabled = true): Request<T> {
-  const [result, setResult] = useState<Request<T>>({ status: 'loading' })
+async function fetchJson<T>(url: string, init: RequestInit): Promise<T> {
+  const response = await fetch(url, init)
+  if (!response.ok) throw new Error(`Request failed (${response.status})`)
+  return response.json()
+}
+
+function useReplayRequest<T>(url: string, attempt: number, enabled = true): Request<T> {
+  const [settled, setSettled] = useState<{ url: string; attempt: number; result: Request<T> }>()
+  const result = settled?.url === url && settled.attempt === attempt ? settled.result : undefined
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || result) return
 
     const controller = new AbortController()
-    const init: RequestInit = { signal: controller.signal }
-    if (state) {
-      init.method = 'POST'
-      init.headers = { 'Content-Type': 'application/json' }
-      init.body = JSON.stringify(state)
-    }
-
-    async function load() {
-      try {
-        const response = await fetch(url, init)
-        if (!response.ok) throw new Error(`Request failed (${response.status})`)
-        const data: T = await response.json()
-        if (!controller.signal.aborted) setResult({ status: 'success', data })
-      } catch {
-        if (!controller.signal.aborted) setResult({ status: 'error' })
-      }
-    }
-
-    void load()
+    void fetchJson<T>(url, { signal: controller.signal }).then((data) => {
+      if (!controller.signal.aborted) setSettled({ url, attempt, result: { status: 'success', data } })
+    }).catch(() => {
+      if (!controller.signal.aborted) setSettled({ url, attempt, result: { status: 'error' } })
+    })
     return () => controller.abort()
-  }, [url, state, enabled])
+  }, [url, attempt, enabled, result])
 
-  return result
+  return result ?? { status: 'loading' }
 }
 
 function PlayPrediction({ state, offense }: { state: GameState; offense: string }) {
-  const result = useReplayRequest<Prediction>('/predict', state)
-  if (result.status === 'loading') return <p role="status">Calculating win probabilities…</p>
-  if (result.status === 'error') return <p role="alert">Could not calculate win probabilities for this play.</p>
+  const [predictions, setPredictions] = useState<PredictionMap | null>(null)
+  const [baseline, setBaseline] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
-  const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 })
-  return (
-    <>
-      <h4>{offense} win probability by next play call</h4>
-      <dl className="replay__predictions">
-        {(Object.keys(playLabels) as (keyof Prediction)[]).map((type) => {
-          const probability = result.data[type]
-          return probability !== undefined && (
-            <div key={type}>
-              <dt>{playLabels[type]}</dt>
-              <dd>{percent.format(probability)}</dd>
-            </div>
-          )
-        })}
-      </dl>
-    </>
-  )
+  useEffect(() => {
+    const controller = new AbortController()
+    function predict<T>(path: string, body: object) {
+      return fetchJson<T>(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      })
+    }
+
+    void predict<unknown>('/predict', state).then((data) => {
+      if (controller.signal.aborted) return
+      if (isPredictionMap(data)) setPredictions(data)
+      else setError('Could not calculate win probabilities for this snap.')
+    }).catch(() => {
+      if (!controller.signal.aborted) setError('Could not calculate win probabilities for this snap.')
+    })
+
+    void predict<unknown>('/predict/old', {
+      game_seconds_remaining: state.game_seconds_remaining,
+      down: state.down,
+      ydstogo: state.ydstogo,
+      home_yardline_100: state.posteam_is_home ? state.yardline_100 : 100 - state.yardline_100,
+    }).then((data) => {
+      if (controller.signal.aborted || !Array.isArray(data)) return
+      const probability: unknown = data[state.posteam_is_home ? 0 : 1]
+      if (typeof probability === 'number' && probability >= 0 && probability <= 1) setBaseline(probability)
+    }).catch(() => {
+      // The legacy baseline is optional. The play estimates remain available.
+    })
+
+    return () => controller.abort()
+  }, [state])
+
+  return <FilmCalls down={state.down} offense={offense} predictions={predictions}
+    loading={!predictions && !error} error={error} baseline={baseline} />
 }
 
-function GameReplay({ game, initialPlays }: { game: PastGame; initialPlays?: PastPlay[] }) {
-  const result = useReplayRequest<PastPlay[]>(`/past_games/${encodeURIComponent(game.game_id)}/plays`, undefined, !initialPlays)
+function ReplayBoard({ game, plays, onBrowse }: { game: PastGame; plays: PastPlay[]; onBrowse: () => void }) {
   const [index, setIndex] = useState(0)
-  if (!initialPlays && result.status === 'loading') return <p role="status">Loading recorded plays…</p>
-  if (!initialPlays && result.status === 'error') return <p role="alert">Could not load plays for this game.</p>
-  const plays = initialPlays ?? (result.status === 'success' ? result.data : [])
+  const list = useRef<HTMLDivElement>(null)
+  const current = useRef<HTMLButtonElement>(null)
   const play = plays[index]
-  if (!play) return <p role="status">Play-by-play data is unavailable for this game. Recent games may still be processing.</p>
-
   const { state } = play
-  const offense = state.posteam_is_home ? game.home_team : game.away_team
-  const defense = state.posteam_is_home ? game.away_team : game.home_team
-  const yardline = state.yardline_100 > 50
-    ? `${offense} ${100 - state.yardline_100}`
-    : state.yardline_100 < 50 ? `${defense} ${state.yardline_100}` : 'midfield'
+  const [offense] = possessionTeams(game, state)
+
+  useEffect(() => {
+    const viewport = list.current
+    const tile = current.current
+    if (!viewport || !tile) return
+    const bounds = viewport.getBoundingClientRect()
+    const active = tile.getBoundingClientRect()
+    if (active.top < bounds.top) viewport.scrollTop += active.top - bounds.top
+    if (active.bottom > bounds.bottom) viewport.scrollTop += active.bottom - bounds.bottom
+  }, [index])
 
   return (
-    <div className="replay__play">
-      <div className="replay__controls">
-        <button type="button" className="btn btn--ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>
-          Previous play
-        </button>
-        <span aria-live="polite">Play {index + 1} of {plays.length}</span>
-        <button type="button" className="btn btn--ghost" disabled={index === plays.length - 1} onClick={() => setIndex(index + 1)}>
-          Next play
-        </button>
+    <article className="film-replay">
+      <aside className="film-desk">
+        <p className="film-kicker">Game replay</p>
+        <h2>{teamName(game.away_team)} vs. {teamName(game.home_team)}</h2>
+        <FilmScore game={game} awayScore={play.away_score} homeScore={play.home_score} offense={offense} />
+        <button type="button" className="film-desk__browse" onClick={onBrowse}>Change game <span aria-hidden="true">›</span></button>
+        <div className="film-snaps">
+          <p className="film-kicker">Recorded snaps</p>
+          <div ref={list} className="film-snaps__list" role="group" aria-label="Recorded snaps">
+            {plays.map((snap, position) => {
+              const active = position === index
+              return (
+                <button key={snap.play_id} ref={active ? current : undefined} type="button"
+                  aria-current={active ? 'step' : undefined} onClick={() => setIndex(position)}>
+                  <img src={snapDot} alt="" />
+                  <span className="film-kicker">Snap {String(position + 1).padStart(2, '0')}</span>
+                  {active && <span className="film-snaps__viewing">Viewing</span>}
+                  <strong>{downDistance(snap.state)}</strong>
+                  <span>Ball at {yardLineLabel(ballSpot(snap.state), possessionTeams(game, snap.state))}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="film-snaps__controls" role="group" aria-label="Replay controls">
+            <button type="button" disabled={index === 0} onClick={() => setIndex(index - 1)}>‹ Previous snap</button>
+            <button type="button" disabled={index === plays.length - 1} onClick={() => setIndex(index + 1)}>Next snap ›</button>
+          </div>
+        </div>
+      </aside>
+      <div className="film-content">
+        <FilmStage game={game} state={state} clock={`${quarterLabel(play.quarter)} · ${play.clock}`}
+          snapCount={`Snap ${String(index + 1).padStart(2, '0')}/${plays.length}`} />
+        <PlayPrediction key={play.play_id} state={state} offense={offenseName(game, state)} />
       </div>
-      <div aria-live="polite" className="replay__situation">
-        <h3>{game.away_team} {play.away_score} · {game.home_team} {play.home_score}</h3>
-        <p>{play.quarter <= 4 ? `Q${play.quarter}` : `OT ${play.quarter - 4}`} · {play.clock}</p>
-        <p>{offense} ball · {['', '1st', '2nd', '3rd', '4th'][state.down]} &amp; {state.ydstogo} · Ball on {yardline}</p>
-      </div>
-      <PlayPrediction key={play.play_id} state={state} offense={offense} />
-    </div>
+    </article>
   )
 }
 
-function SeasonGames({ season, latest }: { season: number; latest?: AvailableReplay }) {
-  const result = useReplayRequest<PastGame[]>(`/past_games?season=${season}`)
-  const [selectedWeek, setSelectedWeek] = useState(latest?.game.week)
-  const [gameId, setGameId] = useState(latest?.game.game_id ?? '')
-  if (result.status === 'loading') return <p role="status">Loading completed games…</p>
-  if (result.status === 'error') return <p role="alert">Could not load completed games for this season.</p>
-  if (!result.data.length) return <p role="status">No completed games are available for this season.</p>
+function GameReplay({ game, initialPlays, onBrowse }: {
+  game: PastGame
+  initialPlays?: PastPlay[]
+  onBrowse: () => void
+}) {
+  const [attempt, setAttempt] = useState(0)
+  const result = useReplayRequest<PastPlay[]>(`/past_games/${encodeURIComponent(game.game_id)}/plays`, attempt, !initialPlays)
+  const plays = initialPlays ?? (result.status === 'success' ? result.data : undefined)
+  if (plays?.length) {
+    return <ReplayBoard game={game} plays={plays} onBrowse={onBrowse} />
+  }
 
-  const weeks = [...new Set(result.data.map((game) => game.week))]
-  const week = selectedWeek ?? weeks[0]
-  const games = result.data.filter((game) => game.week === week)
-  const game = games.find((item) => item.game_id === gameId)
   return (
-    <>
-      <div className="replay__filters">
-        <label>
-          Week
-          <select value={week} onChange={(event) => {
-            setSelectedWeek(Number(event.target.value))
-            setGameId('')
-          }}>
-            {weeks.map((number) => <option key={number} value={number}>Week {number}</option>)}
-          </select>
-        </label>
-        <label>
-          Matchup
-          <select value={gameId} onChange={(event) => setGameId(event.target.value)}>
-            <option value="">Choose a game</option>
-            {games.map((item) => (
-              <option key={item.game_id} value={item.game_id}>
-                {item.away_team} at {item.home_team} · {item.gameday}
-              </option>
-            ))}
-          </select>
-        </label>
+    <section className="film-library film-library--status">
+      <h1>{teamName(game.away_team)} vs. {teamName(game.home_team)}</h1>
+      {result.status === 'loading' && <p role="status">Loading recorded snaps…</p>}
+      {result.status === 'error' && <p role="alert">Could not load recorded snaps for this game.</p>}
+      {result.status === 'success' && <p role="status">Play-by-play data is unavailable for this game. Recent games may still be processing.</p>}
+      <div className="film-library__actions">
+        {result.status === 'error' && <button type="button" className="film-desk__browse" onClick={() => setAttempt(attempt + 1)}>Retry</button>}
+        <button type="button" className="film-desk__browse" onClick={onBrowse}>Change game</button>
       </div>
-      {game && <GameReplay key={game.game_id} game={game} initialPlays={gameId === latest?.game.game_id ? latest.plays : undefined} />}
-    </>
+    </section>
   )
 }
 
@@ -183,27 +186,119 @@ const now = new Date()
 const latestSeason = now.getFullYear() - (now.getMonth() < 8 ? 1 : 0)
 const seasons = Array.from({ length: latestSeason - 1999 + 1 }, (_, index) => latestSeason - index)
 
-export default function PastGameReplay() {
-  const [selectedSeason, setSelectedSeason] = useState<number>()
-  const latest = useReplayRequest<AvailableReplay | null>('/past_games/latest')
-  const replay = latest.status === 'success' ? latest.data : null
-  const season = selectedSeason ?? replay?.season ?? latestSeason
+function GameLibrary({ season, onSeason, week, onWeek, game, onGame, onBack, result, onRetry }: {
+  season: number
+  onSeason: (season: number) => void
+  week?: number
+  onWeek: (week: number) => void
+  game?: PastGame
+  onGame: (game: PastGame) => void
+  onBack: () => void
+  result: Request<PastGame[]>
+  onRetry: () => void
+}) {
+  const games = result.status === 'success' ? result.data : []
+  const weeks = [...new Set(games.map((entry) => entry.week))]
+  const currentWeek = week !== undefined && weeks.includes(week) ? week : weeks[0]
 
   return (
-    <section className="replay" aria-labelledby="past-games-title" id="past-games">
-      <h2 className="section-title" id="past-games-title">Past games</h2>
-      <p>Replay a completed game and compare win probability estimates by play call.</p>
-      <label>
-        Season
-        <select value={season} onChange={(event) => setSelectedSeason(Number(event.target.value))}>
-          {seasons.map((year) => <option key={year} value={year}>{year}</option>)}
-        </select>
-      </label>
-      {selectedSeason === undefined && latest.status === 'loading' ? (
-        <p role="status">Finding the latest replay with recorded snaps…</p>
-      ) : (
-        <SeasonGames key={season} season={season} latest={season === replay?.season ? replay : undefined} />
+    <section className="film-library" aria-labelledby="past-games-title">
+      <h1 id="past-games-title">Find a replay</h1>
+      <div className="film-library__filters">
+        <label>
+          Season
+          <select value={season} onChange={(event) => onSeason(Number(event.target.value))}>
+            {seasons.map((year) => <option key={year} value={year}>{year}</option>)}
+          </select>
+        </label>
+        <label>
+          Week
+          <select value={currentWeek ?? ''} disabled={!weeks.length} onChange={(event) => onWeek(Number(event.target.value))}>
+            {!weeks.length && <option value="">No weeks</option>}
+            {weeks.map((number) => <option key={number} value={number}>Week {number}</option>)}
+          </select>
+        </label>
+      </div>
+      {result.status === 'loading' && <p role="status">Loading completed games…</p>}
+      {result.status === 'error' && (
+        <div className="film-library__actions">
+          <p role="alert">Could not load completed games for this season.</p>
+          <button type="button" className="film-control" onClick={onRetry}>Retry</button>
+        </div>
       )}
+      {result.status === 'success' && !games.length && <p role="status">No completed games are available for this season.</p>}
+      <ul className="film-library__games">
+        {games.filter((entry) => entry.week === currentWeek).map((entry) => (
+          <li key={entry.game_id}>
+            <button type="button" aria-pressed={entry.game_id === game?.game_id} onClick={() => {
+              onWeek(entry.week)
+              onGame(entry)
+            }}>
+              <strong>{teamName(entry.away_team)} at {teamName(entry.home_team)}</strong>
+              {entry.game_id === game?.game_id ? <span>Current replay</span> : <time dateTime={entry.gameday}>{entry.gameday}</time>}
+              <span className="film-library__open">Open forecast ›</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {game && <button type="button" className="film-control" onClick={onBack}>Back to forecast</button>}
     </section>
+  )
+}
+
+export default function PastGameReplay() {
+  const [archiveSeason, setArchiveSeason] = useState<number>()
+  const [archiveWeek, setArchiveWeek] = useState<number>()
+  const [selectedGame, setSelectedGame] = useState<PastGame>()
+  const [browsing, setBrowsing] = useState(false)
+  const [latestAttempt, setLatestAttempt] = useState(0)
+  const [archiveAttempt, setArchiveAttempt] = useState(0)
+  const latest = useReplayRequest<AvailableReplay | null>('/past_games/latest', latestAttempt, !browsing && !selectedGame)
+  const defaultReplay = latest.status === 'success' ? latest.data : null
+  const game = selectedGame ?? defaultReplay?.game
+  const initialPlays = defaultReplay?.game.game_id === game?.game_id ? defaultReplay?.plays : undefined
+  const season = archiveSeason ?? defaultReplay?.season ?? latestSeason
+  const week = archiveSeason === undefined ? defaultReplay?.game.week : archiveWeek
+  const showLibrary = browsing || (latest.status === 'success' && !game)
+  const archive = useReplayRequest<PastGame[]>(`/past_games?season=${season}`, archiveAttempt, showLibrary)
+
+  return (
+    <>
+      {game && (
+        <div className="film-replay-host" hidden={browsing}>
+          <GameReplay key={game.game_id} game={game} initialPlays={initialPlays} onBrowse={() => setBrowsing(true)} />
+        </div>
+      )}
+      {!game && !showLibrary && latest.status === 'loading' && <p role="status">Finding the latest replay with recorded snaps…</p>}
+      {!game && !showLibrary && latest.status === 'error' && (
+        <section className="film-library film-library--status">
+          <p role="alert">Could not find the latest available replay.</p>
+          <div className="film-library__actions">
+            <button type="button" className="film-control" onClick={() => setLatestAttempt((value) => value + 1)}>Retry</button>
+            <button type="button" className="film-control" onClick={() => setBrowsing(true)}>Browse games</button>
+          </div>
+        </section>
+      )}
+      {showLibrary && (
+        <>
+          {!game && latest.status === 'success' && <p role="status">No completed games with replay data were found.</p>}
+          <GameLibrary season={season} week={week} game={game}
+            result={archive} onRetry={() => setArchiveAttempt((value) => value + 1)}
+            onSeason={(value) => {
+              setArchiveSeason(value)
+              setArchiveWeek(undefined)
+            }}
+            onWeek={(value) => {
+              setArchiveSeason(season)
+              setArchiveWeek(value)
+            }}
+            onGame={(value) => {
+              setSelectedGame(value)
+              setBrowsing(false)
+            }}
+            onBack={() => setBrowsing(false)} />
+        </>
+      )}
+    </>
   )
 }

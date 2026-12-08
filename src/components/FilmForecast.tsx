@@ -1,0 +1,105 @@
+import { useState } from 'react'
+import FilmField from './FilmField'
+import type { MoveFieldMarker } from './fieldDrag'
+import {
+  ballSpot, downDistance, lineToGain, offenseName, playCalls, playLabels, possessionTeams, yardLineLabel,
+  type FieldState, type GameTeams, type PlayCall, type PredictionMap,
+} from '../data/filmRoom'
+
+function formatProbability(probability: number) {
+  return `${(probability * 100).toFixed(1)}%`
+}
+
+export function FilmStage({ game, state, clock, snapCount, onMoveMarker }: {
+  game: GameTeams
+  state: FieldState
+  clock: string
+  snapCount?: string
+  onMoveMarker?: MoveFieldMarker
+}) {
+  const sides = possessionTeams(game, state)
+  const offense = offenseName(game, state)
+  const target = lineToGain(state)
+
+  return (
+    <div className="film-stage">
+      <header>
+        <p className="film-kicker">Pre-snap view</p>
+        <p className="film-stage__snap" aria-live="polite">{snapCount ?? clock}{snapCount && <span className="sr-only"> · {clock}</span>}</p>
+        <h1>{downDistance(state)}</h1>
+        <p className="film-stage__note">The field stays fixed while you compare calls.</p>
+      </header>
+      <FilmField game={game} state={state} fullField={Boolean(snapCount || onMoveMarker)} onMoveMarker={onMoveMarker} />
+      <footer>
+        <span>{offense} on offense</span>
+        <span>Ball {yardLineLabel(ballSpot(state), sides)} → {target === 100 ? 'Goal line' : `First down ${yardLineLabel(target, sides)}`}</span>
+      </footer>
+    </div>
+  )
+}
+
+export function FilmScore({ game, awayScore, homeScore, offense }: {
+  game: GameTeams
+  awayScore: number
+  homeScore: number
+  offense?: string
+}) {
+  return (
+    <dl className="film-score" aria-label="Game score">
+      {([[game.away_team, awayScore], [game.home_team, homeScore]] as const).map(([team, score]) => (
+        <div key={team}>
+          <dt>{team}{team === offense && <span className="sr-only"> in possession</span>}</dt>
+          <dd>{score}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+export function FilmCalls({ down, offense, predictions, baseline, loading, error, waitingMessage }: {
+  down?: number
+  offense: string
+  predictions: PredictionMap | null
+  baseline?: number | null
+  loading: boolean
+  error: string | null
+  waitingMessage?: string
+}) {
+  const [selection, setSelection] = useState<PlayCall>('pass')
+  const calls = down === undefined || down === 4 ? playCalls : playCalls.slice(0, 2)
+  const status = error ?? (loading ? 'Loading model estimates…' : !predictions ? waitingMessage : '')
+
+  return (
+    <section className="film-compare" aria-labelledby="film-win-probability">
+      <header>
+        <h2 id="film-win-probability" className="film-kicker">{offense} win probability</h2>
+        <p>{typeof baseline === 'number' ? `Pre-snap baseline: ${formatProbability(baseline)}` : 'Pre-snap baseline unavailable'}</p>
+      </header>
+      <ul className="film-calls" aria-label="Compare play calls">
+        {calls.map((call) => {
+          const probability = predictions?.[call]
+          const change = probability !== undefined && typeof baseline === 'number'
+            ? (probability - baseline) * 100 : undefined
+
+          return (
+            <li key={call}>
+              <button type="button" className="film-call" aria-pressed={call === selection}
+                aria-disabled={probability === undefined} onClick={() => {
+                  if (probability !== undefined) setSelection(call)
+                }}>
+                <strong className="film-call__name">{playLabels[call]}</strong>
+                <span className="film-call__probability">{probability === undefined ? '—' : formatProbability(probability)}</span>
+                <span className="film-call__change">{change === undefined ? '—' : `${change < 0 ? '−' : change > 0 ? '+' : ''}${Math.abs(change).toFixed(1)} pp`}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="film-compare__note">
+        {typeof baseline === 'number' ? 'Changes are shown against the same pre-snap baseline.'
+          : down !== undefined && down !== 4 ? 'Run and pass estimates are shown on downs 1–3.' : ''}
+      </p>
+      <p className="film-compare__status" role={error ? 'alert' : 'status'}>{status}</p>
+    </section>
+  )
+}

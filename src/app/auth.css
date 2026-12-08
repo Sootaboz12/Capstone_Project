@@ -233,9 +233,4 @@
     margin-top: 8px;
     box-shadow: none;
   }
-
-  .navbar__links.is-open {
-    max-height: 75vh;
-    overflow-y: auto;
-  }
 }
