@@ -147,6 +147,10 @@ def import_live_game(event_id: str):
 
     try:
         result = get_live_state(event_id)
+        
+        print("Available keys:", result.keys())
+        print("Returned data:", result)
+
     except:
         raise HTTPException(status_code=404, detail=str("Invalid game ID. Please select a valid NFL game."))
 
@@ -156,12 +160,15 @@ def import_live_game(event_id: str):
             detail=result["problems"]
         )
 
+    
     return {
         "game_state": GameState.model_validate(result["state"]),
-        "home_team": result["home_team"],
-        "away_team": result["away_team"],
+        "home_team": result["meta"]["home"],
+        "away_team": result["meta"]["away"],
         "game_id": event_id
     }
+    
+
 
 # get live id and team names 
 @app.get("/live_games")
@@ -557,17 +564,5 @@ def remove_all_predictions(user_id: str | None = Depends(get_optional_user)):
         "deleted_count": deleted
     }
 
-game_state = GameState(
-    game_seconds_remaining=2400,
-    down=2,
-    ydstogo=6,
-    yardline_100=45,
-    score_differential=2,
-    posteam_timeouts_remaining=3,
-    defteam_timeouts_remaining=3,
-    posteam_is_home=True,
-    posteam_spread=3.0
-)
-
-# game_dict = game_state.model_dump()
+import_live_game("401873108")
 
