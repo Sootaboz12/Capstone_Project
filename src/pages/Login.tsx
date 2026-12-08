@@ -35,24 +35,18 @@ export default function Login() {
         }
     }
 
-return (
-    <div className="auth-page">
+    return (
         <div className="auth-card">
-
             <h1>Log in</h1>
-
-            <p className="auth-description">
-                Welcome back to The Spread.
-            </p>
+            <p className="auth-description">Log in to The Spread.</p>
 
             <form className="auth-form" onSubmit={handleLogin}>
-
                 <div className="auth-field">
                     <label htmlFor="email">Email</label>
                     <input
                         id="email"
                         type="email"
-                        placeholder="Enter your email"
+                        placeholder="you@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         autoComplete="email"
@@ -73,35 +67,17 @@ return (
                     />
                 </div>
 
-                <div className="auth-forgot">
-                    <Link to="/forgot-password">
-                        Forgot password?
-                    </Link>
-                </div>
+                <Link className="auth-forgot" to="/forgot-password">Forgot password?</Link>
 
-                {error && (
-                    <p className="auth-error" role="alert">
-                        {error}
-                    </p>
-                )}
-
-                <button
-                    className="auth-button"
-                    type="submit"
-                    disabled={loading}
-                >
+                <button className="auth-button" type="submit" disabled={loading}>
                     {loading ? 'Logging in...' : 'Log in'}
                 </button>
-
             </form>
 
             <p className="auth-footer">
-                Don't have an account? 
-                {' '}
-                <Link to="/signup">Sign up</Link>
+                New here?{' '}<Link to="/signup">Create an account</Link>
             </p>
-
+            {error && <p className="auth-error" role="alert">{error}</p>}
         </div>
-    </div>
-)
+    )
 }

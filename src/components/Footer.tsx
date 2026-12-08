@@ -1,7 +1,7 @@
-function Footer({ inFilmRoom }: { inFilmRoom: boolean }) {
+function Footer({ variant }: { variant: 'default' | 'film' }) {
   return (
     <footer className="footer">
-      {inFilmRoom ? (
+      {variant !== 'default' ? (
         <>
           <p className="footer__fine">Model win probabilities · NFL play-by-play from nflverse</p>
           <p className="footer__fine">pp = percentage points</p>

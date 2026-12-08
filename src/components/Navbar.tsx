@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../libs/supabase'
 
@@ -11,16 +11,8 @@ const links = [
 
 function Navbar() {
   const [accountOpen, setAccountOpen] = useState(false)
-  const location = useLocation()
   const navigate = useNavigate()
   const { user, loading } = useAuth()
-
-  const isAuthPage = [
-    '/login',
-    '/signup',
-    '/forgot-password',
-    '/reset-password',
-  ].includes(location.pathname)
 
   async function handleLogout() {
     const { error } = await supabase.auth.signOut({ scope: 'local' })
@@ -51,7 +43,7 @@ function Navbar() {
       </nav>
 
       <div className="navbar__session">
-        {!loading && !user && !isAuthPage && (
+        {!loading && !user && (
           <NavLink to="/login" className="navbar__account-button">Log in</NavLink>
         )}
         {!loading && user && (

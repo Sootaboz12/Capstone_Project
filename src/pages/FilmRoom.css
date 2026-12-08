@@ -2,6 +2,7 @@
 
 html:has(.page--film), body:has(.page--film) { background: #0f1918; }
 html:has(.page--film) { scrollbar-gutter: stable; }
+body:has(.page--film) { overflow: clip visible; }
 
 body:has(.page--film) #root { max-width: none; }
 

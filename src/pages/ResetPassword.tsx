@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { AccountConfirmation } from '../components/AccountLayout'
 import { supabase, recoveryUserId } from '../libs/supabase'
 
 export default function ResetPassword() {
@@ -8,7 +9,7 @@ export default function ResetPassword() {
     const [password, setPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
     const [error, setError] = useState('')
-    const [message, setMessage] = useState('')
+    const [updated, setUpdated] = useState(false)
     const [loading, setLoading] = useState(false)
     const [ready, setReady] = useState(false)
     const [checking, setChecking] = useState(true)
@@ -54,7 +55,7 @@ export default function ResetPassword() {
                 return
             }
 
-            setMessage('Password successfully updated!')
+            setUpdated(true)
         } catch {
             setError('Unable to update password.')
         } finally {
@@ -62,66 +63,44 @@ export default function ResetPassword() {
         }
     }
 
-    if (message) {
+    if (updated) {
         return (
-            <div className="auth-page">
-                <div className="auth-card">
-                    <h1>Password updated</h1>
-
-                    <p className="auth-success" role="status">
-                        {message}
-                    </p>
-
-                    <p className="auth-footer">
-                        <Link to="/">Return home</Link>
-                    </p>
-                </div>
-            </div>
+            <AccountConfirmation
+                title="Password updated"
+                description="You can now log in with your new password."
+            />
         )
     }
 
     if (checking) {
         return (
-            <div className="auth-page">
-                <div className="auth-card">
-                    <h1>Reset password</h1>
-
-                    <p className="auth-description">
-                        Verifying recovery session...
-                    </p>
-                </div>
+            <div className="auth-card">
+                <h1>Set a new password</h1>
+                <p className="auth-description" role="status">Verifying recovery session...</p>
             </div>
         )
     }
 
     if (!ready && !loading) {
         return (
-            <div className="auth-page">
-                <div className="auth-card">
-                    <h1>Reset password</h1>
-
-                    <p className="auth-error" role="alert">
-                        Invalid or expired password reset link.
-                    </p>
-
-                    <p className="auth-footer">
-                        <Link to="/forgot-password">
-                            Request another link
-                        </Link>
-                    </p>
-                </div>
+            <div className="auth-card">
+                <h1>Set a new password</h1>
+                <p className="auth-error" role="alert">Invalid or expired password reset link.</p>
+                <p className="auth-footer">
+                    <Link to="/forgot-password">Request another link</Link>
+                </p>
             </div>
         )
     }
 
     return (
-        <div className="auth-page">
-            <div className="auth-card">
+        <>
+            <div className="auth-card auth-card--reset">
 
-                <h1>Reset password</h1>
+                <h1>Set a new password</h1>
 
                 <p className="auth-description">
-                    Enter and confirm your new password.
+                    Choose a new password for your account.
                 </p>
 
                 <form
@@ -136,7 +115,7 @@ export default function ResetPassword() {
                         <input
                             id="password"
                             type="password"
-                            placeholder="Enter new password"
+                            placeholder="Enter a new password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             autoComplete="new-password"
@@ -153,7 +132,7 @@ export default function ResetPassword() {
                         <input
                             id="confirmPassword"
                             type="password"
-                            placeholder="Confirm new password"
+                            placeholder="Re-enter your new password"
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             autoComplete="new-password"
@@ -172,15 +151,14 @@ export default function ResetPassword() {
                         type="submit"
                         disabled={loading || !ready}
                     >
-                        {loading ? 'Updating...' : 'Reset password'}
+                        {loading ? 'Updating...' : 'Update password'}
                     </button>
                 </form>
 
-                <p className="auth-footer">
-                    <Link to="/login">Back to login</Link>
-                </p>
-
             </div>
-        </div>
+            <Link className="auth-back auth-back--login" to="/login">
+                <span aria-hidden="true">‹</span> Back to log in
+            </Link>
+        </>
     )
 }

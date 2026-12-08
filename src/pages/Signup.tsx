@@ -52,87 +52,85 @@ export default function Signup() {
     }
 
     return (
-        <div className="auth-page">
-            <div className="auth-card">
+        <div className="auth-card auth-card--signup">
 
-                <h1>Sign up</h1>
+            <h1>Create an account</h1>
 
-                <p className="auth-description">
-                    Create your account to get started.
-                </p>
+            <p className="auth-description">
+                Use your email to get started.
+            </p>
 
-                <form className="auth-form" onSubmit={handleSignup}>
+            <form className="auth-form" onSubmit={handleSignup}>
 
-                    <div className="auth-field">
-                        <label htmlFor="email">Email</label>
-                        <input
-                            id="email"
-                            type="email"
-                            placeholder="Enter your email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            autoComplete="email"
-                            required
-                        />
-                    </div>
+                <div className="auth-field">
+                    <label htmlFor="email">Email</label>
+                    <input
+                        id="email"
+                        type="email"
+                        placeholder="you@example.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="email"
+                        required
+                    />
+                </div>
 
-                    <div className="auth-field">
-                        <label htmlFor="password">Password</label>
-                        <input
-                            id="password"
-                            type="password"
-                            placeholder="Create a password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            autoComplete="new-password"
-                            minLength={8}
-                            required
-                        />
-                    </div>
+                <div className="auth-field">
+                    <label htmlFor="password">Password</label>
+                    <input
+                        id="password"
+                        type="password"
+                        placeholder="Create a password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        autoComplete="new-password"
+                        minLength={8}
+                        required
+                    />
+                </div>
 
-                    <div className="auth-field">
-                        <label htmlFor="confirmPassword">
-                            Confirm password
-                        </label>
-                        <input
-                            id="confirmPassword"
-                            type="password"
-                            placeholder="Confirm your password"
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            autoComplete="new-password"
-                            required
-                        />
-                    </div>
+                <div className="auth-field">
+                    <label htmlFor="confirmPassword">
+                        Confirm password
+                    </label>
+                    <input
+                        id="confirmPassword"
+                        type="password"
+                        placeholder="Re-enter your password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        autoComplete="new-password"
+                        required
+                    />
+                </div>
 
-                    {error && (
-                        <p className="auth-error" role="alert">
-                            {error}
-                        </p>
-                    )}
+                {error && (
+                    <p className="auth-error" role="alert">
+                        {error}
+                    </p>
+                )}
 
-                    {message && (
-                        <p className="auth-success" role="status">
-                            {message}
-                        </p>
-                    )}
+                {message && (
+                    <p className="auth-success" role="status">
+                        {message}
+                    </p>
+                )}
 
-                    <button
-                        className="auth-button"
-                        type="submit"
-                        disabled={loading}
-                    >
-                        {loading ? 'Creating account...' : 'Sign up'}
-                    </button>
+                <button
+                    className="auth-button"
+                    type="submit"
+                    disabled={loading}
+                >
+                    {loading ? 'Creating account...' : 'Create account'}
+                </button>
 
-                </form>
+            </form>
 
-                <p className="auth-footer">
-                    Already have an account?{' '}
-                    <Link to="/login">Log in</Link>
-                </p>
+            <p className="auth-footer">
+                Already have an account?{' '}
+                <Link to="/login">Log in</Link>
+            </p>
 
-            </div>
         </div>
     )
 }

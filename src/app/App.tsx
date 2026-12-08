@@ -10,6 +10,7 @@ import Signup from '../pages/Signup'
 import ForgotPassword from '../pages/ForgotPassword'
 import ResetPassword from '../pages/ResetPassword'
 import AuthProvider from '../components/AuthProvider'
+import { AccountLayout } from '../components/AccountLayout'
 import Predictions from '../pages/Predictions'
 import FilmRoom from '../pages/FilmRoom'
 
@@ -20,11 +21,15 @@ function App() {
   const past = useMatch('/')
   const live = useMatch('/live-predictions')
   const manual = useMatch('/manual-input')
-  const inFilmRoom = Boolean(past || live || manual)
+  const login = useMatch('/login')
+  const signup = useMatch('/signup')
+  const forgotPassword = useMatch('/forgot-password')
+  const resetPassword = useMatch('/reset-password')
+  const usesFilmShell = Boolean(past || live || manual || login || signup || forgotPassword || resetPassword)
 
   return (
     <AuthProvider>
-      <div className={inFilmRoom ? "page page--film" : "page"}>
+      <div className={usesFilmShell ? 'page page--film' : 'page'}>
         <Navbar />
 
         <main>
@@ -39,10 +44,12 @@ function App() {
             <Route path="/standings" element={<Standings />} />
             <Route path="/about" element={<About />} />
 
-            <Route path="/login" element={<Login />} />
-            <Route path="/signup" element={<Signup />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route element={<AccountLayout />}>
+              <Route path="/login" element={<Login />} />
+              <Route path="/signup" element={<Signup />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+            </Route>
 
             <Route path="/predictions" element={<Predictions />} />
 
@@ -50,7 +57,7 @@ function App() {
           </Routes>
         </main>
 
-        <Footer inFilmRoom={inFilmRoom} />
+        <Footer variant={usesFilmShell ? 'film' : 'default'} />
       </div>
     </AuthProvider>
   )

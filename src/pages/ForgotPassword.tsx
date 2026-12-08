@@ -1,18 +1,18 @@
 import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { AccountConfirmation } from '../components/AccountLayout'
 import { supabase } from '../libs/supabase'
 
 export default function ForgotPassword() {
     const [email, setEmail] = useState('')
     const [error, setError] = useState('')
-    const [message, setMessage] = useState('')
+    const [sent, setSent] = useState(false)
     const [loading, setLoading] = useState(false)
 
     async function handleForgotPassword(e: SubmitEvent<HTMLFormElement>) {
         e.preventDefault()
         setError('')
-        setMessage('')
         setLoading(true)
 
         try {
@@ -24,15 +24,13 @@ export default function ForgotPassword() {
             )
 
             if (error) {
-                setError(error.message)    
+                setError(error.message)
                 console.log(error.code)
                 console.log(error.message)
                 return
             }
 
-            setMessage(
-                'If an account exists, you will receive a password reset email.'
-            )
+            setSent(true)
         } catch {
             setError('Unable to request a password reset.')
         } finally {
@@ -40,15 +38,22 @@ export default function ForgotPassword() {
         }
     }
 
+    if (sent) {
+        return (
+            <AccountConfirmation
+                title="Check your email"
+                description="If there’s an account for that email, you’ll receive a link to reset your password."
+                emailSent
+            />
+        )
+    }
+
     return (
-        <div className="auth-page">
-            <div className="auth-card">
-
-                <h1>Forgot password</h1>
-
+        <>
+            <div className="auth-card auth-card--request">
+                <h1>Reset your password</h1>
                 <p className="auth-description">
-                    Enter your email address and we'll send you a
-                    link to reset your password.
+                    Enter your email and we’ll send you a reset link.
                 </p>
 
                 <form className="auth-form" onSubmit={handleForgotPassword}>
@@ -58,7 +63,7 @@ export default function ForgotPassword() {
                         <input
                             id="email"
                             type="email"
-                            placeholder="Enter your email"
+                            placeholder="you@example.com"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             autoComplete="email"
@@ -72,12 +77,6 @@ export default function ForgotPassword() {
                         </p>
                     )}
 
-                    {message && (
-                        <p className="auth-success" role="status">
-                            {message}
-                        </p>
-                    )}
-
                     <button
                         className="auth-button"
                         type="submit"
@@ -88,11 +87,10 @@ export default function ForgotPassword() {
 
                 </form>
 
-                <p className="auth-footer">
-                    <Link to="/login">Back to login</Link>
-                </p>
-
             </div>
-        </div>
+            <Link className="auth-back auth-back--login" to="/login">
+                <span aria-hidden="true">‹</span> Back to log in
+            </Link>
+        </>
     )
 }
