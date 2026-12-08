@@ -197,11 +197,10 @@ body:has(.page--film) #root { max-width: none; }
 .film-stage footer span:last-child { color: var(--accent); }
 .film-compare { margin-top: 22px; }
 .film-compare header { min-height: 31px; margin-bottom: 14px; }
-.film-compare header p { color: var(--text); font-size: 14px; font-weight: 600; }
 .film-compare .film-calls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; list-style: none; padding: 0; margin: 0; }
 .film-compare .film-call {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 5px;
   min-height: 94px;
@@ -212,9 +211,8 @@ body:has(.page--film) #root { max-width: none; }
   border-radius: 9px;
   background: #233630;
 }
-.film-compare .film-call__name { grid-column: 1 / -1; font-size: 16px; }
+.film-compare .film-call__name { font-size: 16px; }
 .film-compare .film-call__probability { min-inline-size: 0; font: 700 clamp(20px, 2.25vw, 33px)/1 var(--display); letter-spacing: -.05em; }
-.film-compare .film-call__change { color: var(--accent); }
 .film-compare .film-call[aria-pressed='true'] { border-color: #87a86c; }
 .film-compare__note { min-block-size: 1.6em; margin-top: 18px; }
 
@@ -271,7 +269,6 @@ body:has(.page--film) #root { max-width: none; }
 .film-field__grip:hover circle { fill: var(--grip); }
 .film-compare .film-call[aria-disabled="true"] { cursor: default; }
 .film-call:not([aria-disabled="true"]):hover, .film-desk__browse:hover { border-color: var(--accent); }
-.film-call__change { font: 500 11px/1.2 var(--film-mono); white-space: nowrap; }
 
 .film-library {
   display: grid;
@@ -438,10 +435,6 @@ body:has(.page--film) #root { max-width: none; }
 .film-picker__detail { color: #aec0b5; font: 500 12px/1.25 var(--sans); text-align: end; }
 .film-picker__chevron { color: #aec0b5; text-align: center; font-size: 17px; }
 .film-picker__row[aria-current] :is(.film-picker__detail, .film-picker__chevron) { color: #d8f3ac; }
-
-@media (max-width: 1100px) {
-  .film-compare .film-call { grid-template-columns: 1fr; }
-}
 
 @media (max-width: 950px) {
   .page--film .navbar__film-label { display: none; }

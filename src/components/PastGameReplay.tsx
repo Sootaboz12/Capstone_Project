@@ -59,21 +59,17 @@ function useReplayRequest<T>(url: string, attempt: number, enabled = true): Requ
 
 function PlayPrediction({ state, offense }: { state: GameState; offense: string }) {
   const [predictions, setPredictions] = useState<PredictionMap | null>(null)
-  const [baseline, setBaseline] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
-    function predict<T>(path: string, body: object) {
-      return fetchJson<T>(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
-    }
 
-    void predict<unknown>('/predict', state).then((data) => {
+    void fetchJson<unknown>('/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(state),
+      signal: controller.signal,
+    }).then((data) => {
       if (controller.signal.aborted) return
       if (isPredictionMap(data)) setPredictions(data)
       else setError('Could not calculate win probabilities for this snap.')
@@ -81,24 +77,11 @@ function PlayPrediction({ state, offense }: { state: GameState; offense: string 
       if (!controller.signal.aborted) setError('Could not calculate win probabilities for this snap.')
     })
 
-    void predict<unknown>('/predict/old', {
-      game_seconds_remaining: state.game_seconds_remaining,
-      down: state.down,
-      ydstogo: state.ydstogo,
-      home_yardline_100: state.posteam_is_home ? state.yardline_100 : 100 - state.yardline_100,
-    }).then((data) => {
-      if (controller.signal.aborted || !Array.isArray(data)) return
-      const probability: unknown = data[state.posteam_is_home ? 0 : 1]
-      if (typeof probability === 'number' && probability >= 0 && probability <= 1) setBaseline(probability)
-    }).catch(() => {
-      // The legacy baseline is optional. The play estimates remain available.
-    })
-
     return () => controller.abort()
   }, [state])
 
   return <FilmCalls down={state.down} offense={offense} predictions={predictions}
-    loading={!predictions && !error} error={error} baseline={baseline} />
+    loading={!predictions && !error} error={error} />
 }
 
 function ReplayBoard({ game, plays, picker }: { game: PastGame; plays: PastPlay[]; picker: ReactNode }) {

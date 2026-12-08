@@ -56,11 +56,10 @@ export function FilmScore({ game, awayScore, homeScore, offense }: {
   )
 }
 
-export function FilmCalls({ down, offense, predictions, baseline, loading, error, waitingMessage }: {
+export function FilmCalls({ down, offense, predictions, loading, error, waitingMessage }: {
   down?: number
   offense: string
   predictions: PredictionMap | null
-  baseline?: number | null
   loading: boolean
   error: string | null
   waitingMessage?: string
@@ -73,13 +72,10 @@ export function FilmCalls({ down, offense, predictions, baseline, loading, error
     <section className="film-compare" aria-labelledby="film-win-probability">
       <header>
         <h2 id="film-win-probability" className="film-kicker">{offense} win probability</h2>
-        <p>{typeof baseline === 'number' ? `Pre-snap baseline: ${formatProbability(baseline)}` : 'Pre-snap baseline unavailable'}</p>
       </header>
       <ul className="film-calls" aria-label="Compare play calls">
         {calls.map((call) => {
           const probability = predictions?.[call]
-          const change = probability !== undefined && typeof baseline === 'number'
-            ? (probability - baseline) * 100 : undefined
 
           return (
             <li key={call}>
@@ -89,15 +85,13 @@ export function FilmCalls({ down, offense, predictions, baseline, loading, error
                 }}>
                 <strong className="film-call__name">{playLabels[call]}</strong>
                 <span className="film-call__probability">{probability === undefined ? '—' : formatProbability(probability)}</span>
-                <span className="film-call__change">{change === undefined ? '—' : `${change < 0 ? '−' : change > 0 ? '+' : ''}${Math.abs(change).toFixed(1)} pp`}</span>
               </button>
             </li>
           )
         })}
       </ul>
       <p className="film-compare__note">
-        {typeof baseline === 'number' ? 'Changes are shown against the same pre-snap baseline.'
-          : down !== undefined && down !== 4 ? 'Run and pass estimates are shown on downs 1–3.' : ''}
+        {down !== undefined && down !== 4 ? 'Run and pass estimates are shown on downs 1–3.' : ''}
       </p>
       <p className="film-compare__status" role={error ? 'alert' : 'status'}>{status}</p>
     </section>

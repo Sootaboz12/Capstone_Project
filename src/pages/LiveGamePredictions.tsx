@@ -23,6 +23,13 @@ interface LiveGame {
   clock: string | null
 }
 
+interface LiveSituation {
+  gameId: string
+  state: GameState
+  updatedAt: number
+  predictions?: PredictionMap
+}
+
 type ManualGameState = Omit<GameState, 'half_seconds_remaining'>
 
 interface ManualInputs {
@@ -236,13 +243,9 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
   const [scoreboardRefresh, setScoreboardRefresh] = useState(0)
   const [gamesError, setGamesError] = useState<string | null>(null)
   const [autoRefresh, setAutoRefresh] = useState(true)
-  const [gameState, setGameState] = useState<GameState | null>(null)
-  const [gameStateId, setGameStateId] = useState('')
+  const [liveSituation, setLiveSituation] = useState<LiveSituation | null>(null)
   const [stateError, setStateError] = useState<string | null>(null)
   const [stateErrorGameId, setStateErrorGameId] = useState('')
-  const [stateUpdatedAt, setStateUpdatedAt] = useState<number | null>(null)
-  const [livePredictions, setLivePredictions] = useState<PredictionMap | null>(null)
-  const [livePredictionContext, setLivePredictionContext] = useState('')
   const [manualPredictions, setManualPredictions] = useState<PredictionMap | null>(null)
   const [manualInputs, setManualInputs] = useState<ManualInputs>(DEFAULT_MANUAL_INPUTS)
   const [selectedPreset, setSelectedPreset] = useState('')
@@ -254,14 +257,16 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
   const [clockNow, setClockNow] = useState(() => Date.now())
   const predictionInFlight = useRef(false)
   const cooldownUntilRef = useRef(cooldownUntil)
+  const liveSituationRevision = useRef(0)
 
   const selectedGame = games.find((game) => game.id === selectedGameId)
   const selectedEventId = selectedGame?.id ?? ''
   const selectedGameState = selectedGame?.state ?? ''
-  const currentGameState = selectedGameState === 'in' && gameStateId === selectedEventId ? gameState : null
+  const currentSituation = selectedGameState === 'in' && liveSituation?.gameId === selectedEventId
+    ? liveSituation
+    : null
+  const currentGameState = currentSituation?.state ?? null
   const currentStateError = stateErrorGameId === selectedEventId ? stateError : null
-  const liveContext = JSON.stringify([selectedEventId, currentGameState])
-  const currentLivePredictions = livePredictionContext === liveContext ? livePredictions : null
   const stateLoading = Boolean(
     selectedGameState === 'in' && !currentGameState && !currentStateError,
   )
@@ -332,6 +337,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
     async function refreshGameState() {
       if (requestPending) return
       requestPending = true
+      const revision = liveSituationRevision.current
 
       try {
         const response = await fetch(
@@ -343,13 +349,17 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
           throw new Error('The live game state API returned data in an unexpected format.')
         }
 
-        if (controller.signal.aborted) return
-        setGameState(payload.game_state)
-        setGameStateId(selectedEventId)
+        if (controller.signal.aborted || revision !== liveSituationRevision.current) return
+        const state = payload.game_state
+        const updatedAt = Date.now()
+        setLiveSituation((current) => {
+          const sameSituation = current?.gameId === selectedEventId
+            && JSON.stringify(current.state) === JSON.stringify(state)
+          return { gameId: selectedEventId, state, updatedAt, predictions: sameSituation ? current.predictions : undefined }
+        })
         setStateError(null)
-        setStateUpdatedAt(Date.now())
       } catch (error) {
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted || revision !== liveSituationRevision.current) return
         setStateError(error instanceof Error ? error.message : 'Could not load the live game state.')
         setStateErrorGameId(selectedEventId)
       } finally {
@@ -399,6 +409,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
   ) {
     if (predictionInFlight.current || Date.now() < cooldownUntilRef.current) return
 
+    const revision = liveSituationRevision.current
     predictionInFlight.current = true
     setPendingSource(source)
     if (source === 'live') setLivePredictionError(null)
@@ -407,14 +418,26 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
     try {
       const response = await fetch(url, init)
       const payload = await readJsonResponse(response)
-      if (!isPredictionMap(payload)) {
-        throw new Error('The prediction API returned data in an unexpected format.')
-      }
 
       if (source === 'live') {
-        setLivePredictions(payload)
-        setLivePredictionContext(liveContext)
+        if (!isRecord(payload) || !isGameState(payload.game_state) || !isPredictionMap(payload.play_predictions)) {
+          throw new Error('The prediction API returned data in an unexpected format.')
+        }
+        if (revision === liveSituationRevision.current) {
+          // A poll started before this response can still be showing an older play.
+          liveSituationRevision.current += 1
+          setLiveSituation({
+            gameId: selectedEventId,
+            state: payload.game_state,
+            updatedAt: Date.now(),
+            predictions: payload.play_predictions,
+          })
+          setStateError(null)
+        }
       } else {
+        if (!isPredictionMap(payload)) {
+          throw new Error('The prediction API returned data in an unexpected format.')
+        }
         setManualPredictions(payload)
       }
 
@@ -429,8 +452,8 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not generate a prediction.'
-      if (source === 'live') setLivePredictionError(message)
-      else setManualPredictionError(message)
+      if (source === 'manual') setManualPredictionError(message)
+      else if (revision === liveSituationRevision.current) setLivePredictionError(message)
     } finally {
       predictionInFlight.current = false
       setPendingSource(undefined)
@@ -487,9 +510,10 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
   }
 
   function selectGame(gameId: string) {
+    if (gameId === selectedGameId) return
+    liveSituationRevision.current += 1
     setSelectedGameId(gameId)
-    setLivePredictions(null)
-    setLivePredictionContext('')
+    setLiveSituation(null)
     setLivePredictionError(null)
   }
 
@@ -523,13 +547,11 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
     : null
   const offenseTimeouts = currentGameState?.posteam_timeouts_remaining
   const defenseTimeouts = currentGameState?.defteam_timeouts_remaining
-  const updatedTime = stateUpdatedAt === null
-    ? 'Not updated'
-    : `Updated ${new Date(stateUpdatedAt).toLocaleTimeString([], {
-      hour: 'numeric',
-      minute: '2-digit',
-      second: '2-digit',
-    })}`
+  const updatedTime = currentSituation && new Date(currentSituation.updatedAt).toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+  })
 
   const liveTeams = selectedGame && {
     away_team: selectedGame.away_team.abbreviation,
@@ -563,7 +585,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
               matchup={`${teamName(game.away_team.abbreviation)} at ${teamName(game.home_team.abbreviation)}`}
               detail={[formatPeriod(game.period), game.clock].filter(Boolean).join(' · ') || game.status}
               onSelect={() => {
-                if (!selected) selectGame(game.id)
+                selectGame(game.id)
                 if (dismiss) dismiss()
                 else setChoosingGame(false)
               }} />
@@ -643,7 +665,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
               </div>
             </dl>
           )}
-          {currentGameState && <span className="live-predictions__updated">{updatedTime}</span>}
+          {updatedTime && <span className="live-predictions__updated">Updated {updatedTime}</span>}
         </section>
         <div className="film-content">
           {currentGameState ? (
@@ -657,7 +679,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource }) {
           )}
           {currentGameState && (
             <FilmCalls down={currentGameState.down} offense={offenseName(liveTeams, currentGameState)}
-              predictions={currentLivePredictions} loading={pendingSource === 'live'}
+              predictions={currentSituation?.predictions ?? null} loading={pendingSource === 'live'}
               error={livePredictionError}
               waitingMessage={liveReady ? 'Select Predict to calculate win probabilities.' : undefined} />
           )}
