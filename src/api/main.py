@@ -43,7 +43,7 @@ app = FastAPI()
 if "cache_mode" not in get_config().model_fields_set:
     update_config(cache_mode="filesystem")
 
-old_model = joblib.load(SRC_ROOT / "model" / "old_model.pkl")
+# old_model = joblib.load(SRC_ROOT / "model" / "old_model.pkl")
 
 model = joblib.load(SRC_ROOT / "model" / "wp_play_model.joblib")
 
@@ -80,12 +80,12 @@ class GameState(BaseModel):
 def root():
     return {"message": "NFL Win Probability API is running"}
 
-# old prediction for first prototype
-@app.post("/predict/old")
-def oldpredict(game_state : oldGameState):
-    game_dict = game_state.model_dump()
+# # old prediction for first prototype
+# @app.post("/predict/old")
+# def oldpredict(game_state : oldGameState):
+#     game_dict = game_state.model_dump()
         
-    return predict_wp_dictionary(old_model, game_dict);
+#     return predict_wp_dictionary(old_model, game_dict);
 
 # manual user input prediction on model in next_play_model
 @app.post("/predict")
@@ -139,7 +139,11 @@ def predict_live_game(event_id: str, user_id: str | None = Depends(get_optional_
 
         print("Prediction saved!")
 
-    return result
+    return {
+        "game_state": game_dict,
+        "play_predictions": result
+    }
+
 
 # import live game state and turns it into game state model ready for model
 @app.get("/games/{event_id}/state")
