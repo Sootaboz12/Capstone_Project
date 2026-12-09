@@ -10,6 +10,12 @@ function formatProbability(probability: number) {
   return `${(probability * 100).toFixed(1)}%`
 }
 
+function formatBaselineChange(probability: number, baseline: number) {
+  const change = Number(((probability - baseline) * 100).toFixed(1))
+  const sign = change < 0 ? '−' : change > 0 ? '+' : ''
+  return `${sign}${Math.abs(change).toFixed(1)} pp`
+}
+
 export function FilmStage({ game, state, clock, snapCount, onMoveMarker }: {
   game: GameTeams
   state: FieldState
@@ -56,10 +62,11 @@ export function FilmScore({ game, awayScore, homeScore, offense }: {
   )
 }
 
-export function FilmCalls({ down, offense, predictions, loading, error, waitingMessage }: {
+export function FilmCalls({ down, offense, predictions, baseline, loading, error, waitingMessage }: {
   down?: number
   offense: string
   predictions: PredictionMap | null
+  baseline: number | null | undefined
   loading: boolean
   error: string | null
   waitingMessage?: string
@@ -72,6 +79,11 @@ export function FilmCalls({ down, offense, predictions, loading, error, waitingM
     <section className="film-compare" aria-labelledby="film-win-probability">
       <header>
         <h2 id="film-win-probability" className="film-kicker">{offense} win probability</h2>
+        <p className="film-compare__baseline" role="status">
+          {typeof baseline === 'number' ? `Pre-snap baseline ${formatProbability(baseline)}`
+            : baseline === null ? 'Pre-snap baseline unavailable'
+            : predictions ? 'Loading pre-snap baseline…' : ''}
+        </p>
       </header>
       <ul className="film-calls" aria-label="Compare play calls">
         {calls.map((call) => {
@@ -85,13 +97,17 @@ export function FilmCalls({ down, offense, predictions, loading, error, waitingM
                 }}>
                 <strong className="film-call__name">{playLabels[call]}</strong>
                 <span className="film-call__probability">{probability === undefined ? '—' : formatProbability(probability)}</span>
+                {probability !== undefined && typeof baseline === 'number' && (
+                  <span className="film-call__change">{formatBaselineChange(probability, baseline)}</span>
+                )}
               </button>
             </li>
           )
         })}
       </ul>
       <p className="film-compare__note">
-        {down !== undefined && down !== 4 ? 'Run and pass estimates are shown on downs 1–3.' : ''}
+        {predictions && typeof baseline === 'number' ? 'Changes from the baseline are shown in percentage points.'
+          : down !== undefined && down !== 4 ? 'Run and pass estimates are shown on downs 1–3.' : ''}
       </p>
       <p className="film-compare__status" role={error ? 'alert' : 'status'}>{status}</p>
     </section>

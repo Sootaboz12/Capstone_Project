@@ -5,6 +5,7 @@ import {
   ballSpot, downDistance, isPredictionMap, offenseName, possessionTeams, quarterLabel, teamName, yardLineLabel,
   type GameState, type GameTeams, type PredictionMap,
 } from '../data/filmRoom'
+import { useBaseline } from '../libs/useBaseline'
 import snapDot from '../app/assets/film-room/snap-dot.svg'
 import snapDotViewing from '../app/assets/film-room/snap-dot-viewing.svg'
 
@@ -60,6 +61,7 @@ function useReplayRequest<T>(url: string, attempt: number, enabled = true): Requ
 function PlayPrediction({ state, offense }: { state: GameState; offense: string }) {
   const [predictions, setPredictions] = useState<PredictionMap | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const baseline = useBaseline(state)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -81,7 +83,7 @@ function PlayPrediction({ state, offense }: { state: GameState; offense: string 
   }, [state])
 
   return <FilmCalls down={state.down} offense={offense} predictions={predictions}
-    loading={!predictions && !error} error={error} />
+    baseline={baseline} loading={!predictions && !error} error={error} />
 }
 
 function ReplayBoard({ game, plays, picker }: { game: PastGame; plays: PastPlay[]; picker: ReactNode }) {

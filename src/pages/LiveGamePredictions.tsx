@@ -4,6 +4,7 @@ import { FilmCalls, FilmScore, FilmStage } from '../components/FilmForecast'
 import type { MoveFieldMarker } from '../components/fieldDrag'
 import { isPredictionMap, offenseName, teamName, type GameState, type GameTeams, type PredictionMap } from '../data/filmRoom'
 import { supabase } from '../libs/supabase'
+import { useBaseline } from '../libs/useBaseline'
 import './LiveGamePredictions.css'
 
 interface LiveGameTeam {
@@ -267,6 +268,9 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     ? liveSituation
     : null
   const currentGameState = currentSituation?.state ?? null
+  const manualGameState = getManualGameState(manualInputs)
+  const liveBaseline = useBaseline(currentSituation?.predictions ? currentGameState : null)
+  const manualBaseline = useBaseline(manualPredictions ? manualGameState : null)
   const currentStateError = stateErrorGameId === selectedEventId ? stateError : null
   const stateLoading = Boolean(
     selectedGameState === 'in' && !currentGameState && !currentStateError,
@@ -488,13 +492,12 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
 
   function predictManualState(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const gameState = getManualGameState(manualInputs)
     void requestPrediction(
       '/predict',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(gameState),
+        body: JSON.stringify(manualGameState),
       },
       'manual',
     )
@@ -696,7 +699,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
           )}
           {currentGameState && (
             <FilmCalls down={currentGameState.down} offense={offenseName(liveTeams, currentGameState)}
-              predictions={currentSituation?.predictions ?? null} loading={pendingSource === 'live'}
+              predictions={currentSituation?.predictions ?? null} baseline={liveBaseline} loading={pendingSource === 'live'}
               error={livePredictionError}
               waitingMessage={liveReady ? 'Select Predict to calculate win probabilities.' : undefined} />
           )}
@@ -918,11 +921,11 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
       </form>
 
       <div className="film-content">
-        <FilmStage game={manualTeams} state={getManualGameState(manualInputs)}
+        <FilmStage game={manualTeams} state={manualGameState}
           clock={`Q${manualInputs.quarter} · ${formatClock(manualInputs.secondsRemaining)}`}
           onMoveMarker={moveManualMarker} />
         <FilmCalls down={manualInputs.down} offense={manualInputs.posteamIsHome ? 'Home team' : 'Away team'}
-          predictions={manualPredictions} loading={pendingSource === 'manual'}
+          predictions={manualPredictions} baseline={manualBaseline} loading={pendingSource === 'manual'}
           error={manualPredictionError} waitingMessage="Select Predict to calculate win probabilities." />
       </div>
     </article>
