@@ -7,7 +7,7 @@ function About() {
       <h1 className="section-title">A simple home for game-day curiosity</h1>
 
       <p className="about__lede">
-        The Spread pulls NFL team stats together in one place so you can see
+        NextPlay NFL pulls NFL team stats together in one place so you can see
         who's trending, browse every franchise, and line up any two teams to
         see who's favored — no spreadsheets required.
       </p>

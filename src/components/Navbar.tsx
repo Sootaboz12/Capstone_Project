@@ -30,7 +30,7 @@ function Navbar() {
   return (
     <header className="navbar">
       <NavLink to="/" className="navbar__brand" onClick={() => setAccountOpen(false)}>
-        <span className="navbar__wordmark">The Spread<span className="navbar__dot">.</span></span>
+        <span className="navbar__wordmark">NextPlay NFL<span className="navbar__dot" aria-hidden="true">.</span></span>
         <span className="navbar__film-label">Next-play forecast</span>
       </NavLink>
 

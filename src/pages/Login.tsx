@@ -38,7 +38,7 @@ export default function Login() {
     return (
         <div className="auth-card">
             <h1>Log in</h1>
-            <p className="auth-description">Log in to The Spread.</p>
+            <p className="auth-description">Log in to NextPlay NFL.</p>
 
             <form className="auth-form" onSubmit={handleLogin}>
                 <div className="auth-field">
