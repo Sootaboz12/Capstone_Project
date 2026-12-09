@@ -74,7 +74,7 @@ export default function FilmField({ game, state, mode, onMoveMarker }: FieldProp
 
   return (
     <figure className="film-field">
-      <svg viewBox={fixedSides ? '-20 0 1042 325' : '0 0 1002 325'} role="img"
+      <svg viewBox={fixedSides ? '-20 6 1042 275' : '0 0 1002 325'} role="img"
         aria-label={`${sides[0]} attacks ${attacksLeft ? 'left' : 'right'}. Ball at ${ballLabel}. ${targetLabel}, ${distance} yards to go.`}>
         <defs>
           {fixedSides && <clipPath id={trailClipId}><polygon points={border} /></clipPath>}
