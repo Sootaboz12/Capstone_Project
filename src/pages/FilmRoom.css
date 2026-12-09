@@ -464,7 +464,7 @@ body:has(.page--film) #root { max-width: none; }
   color: #f2f4e9;
 }
 
-.film-picker--standalone { margin: 86px auto 0; }
+.film-picker--standalone { align-self: start; margin: 86px auto 0; }
 .film-picker--empty {
   width: min(416px, 100%);
   min-height: 61px;
