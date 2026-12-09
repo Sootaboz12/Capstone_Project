@@ -305,7 +305,11 @@ export default function Predictions() {
     // Authentication guard
 
     if (loading) {
-        return <p>Loading...</p>
+        return (
+            <section className="predictions-page">
+                <p className="predictions-status" role="status">Loading predictions…</p>
+            </section>
+        )
     }
 
     if (!user || !accessToken) {
@@ -320,16 +324,15 @@ export default function Predictions() {
 
             <header className="predictions-header">
 
-                <h1>Saved predictions</h1>
-
-                <p>
-                    Review and manage your prediction history.
-                </p>
-
-                <p>Account: {user.email}</p>
+                <div>
+                    <h1>Saved predictions</h1>
+                    <p>{user.email}</p>
+                </div>
 
                 {!fetching && !error && (
-                    <p>{predictions.length} saved predictions</p>
+                    <p className="predictions-count">
+                        {predictions.length} saved {predictions.length === 1 ? 'prediction' : 'predictions'}
+                    </p>
                 )}
 
             </header>
@@ -376,19 +379,21 @@ export default function Predictions() {
 
             {/* Loading and error messages */}
 
-            {fetching && <p>Loading predictions...</p>}
+            {fetching && (
+                <p className="predictions-status" role="status">Loading predictions…</p>
+            )}
 
             {error && (
-                <p className="prediction-error">{error}</p>
+                <p className="predictions-status prediction-error" role="alert">{error}</p>
             )}
 
             {deleteError && (
-                <p className="prediction-error">{deleteError}</p>
+                <p className="predictions-status prediction-error" role="alert">{deleteError}</p>
             )}
 
             {!fetching && !error && predictions.length === 0 && (
-                <div className="predictions-empty">
-                    <h3>No saved predictions</h3>
+                <div className="predictions-status predictions-empty">
+                    <h2>No saved predictions</h2>
                     <p>Your future predictions will appear here.</p>
                 </div>
             )}
@@ -410,7 +415,7 @@ export default function Predictions() {
 
                             <div>
 
-                                <span className="prediction-type">
+                                <span className="film-kicker">
                                     {prediction.prediction_type === 'live'
                                         ? 'Live game'
                                         : 'Manual input'}
@@ -429,7 +434,7 @@ export default function Predictions() {
                             </div>
 
                             <button
-                                className="delete-prediction-btn"
+                                className="prediction-danger-btn"
                                 onClick={() =>
                                     deletePrediction(prediction.id)
                                 }
@@ -462,7 +467,7 @@ export default function Predictions() {
                                         {play.replaceAll('_', ' ')}
                                     </span>
 
-                                    <div className="probability-track">
+                                    <div className="probability-track" aria-hidden="true">
 
                                         <div
                                             className={
@@ -494,7 +499,7 @@ export default function Predictions() {
 
                         {/* Expandable game-state features */}
 
-                        <details>
+                        <details className="prediction-details">
 
                             <summary>View game state</summary>
 
@@ -550,6 +555,7 @@ export default function Predictions() {
                     <div className="pagination-controls">
 
                         <button
+                            className="film-control"
                             onClick={() =>
                                 setCurrentPage(activePage - 1)
                             }
@@ -563,6 +569,7 @@ export default function Predictions() {
                         </span>
 
                         <button
+                            className="film-control"
                             onClick={() =>
                                 setCurrentPage(activePage + 1)
                             }
@@ -607,7 +614,7 @@ export default function Predictions() {
 
                     <div>
 
-                        <h3>Clear prediction history</h3>
+                        <h2>Clear prediction history</h2>
 
                         <p>
                             Permanently remove all your saved predictions.
@@ -616,7 +623,7 @@ export default function Predictions() {
                     </div>
 
                     <button
-                        className="clear-predictions-btn"
+                        className="prediction-danger-btn"
                         onClick={clearPredictions}
                         disabled={deleting}
                     >

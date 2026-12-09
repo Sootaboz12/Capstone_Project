@@ -25,7 +25,10 @@ function App() {
   const signup = useMatch('/signup')
   const forgotPassword = useMatch('/forgot-password')
   const resetPassword = useMatch('/reset-password')
-  const usesFilmShell = Boolean(past || live || manual || login || signup || forgotPassword || resetPassword)
+  const predictions = useMatch('/predictions')
+  const usesFilmShell = Boolean(
+    past || live || manual || login || signup || forgotPassword || resetPassword || predictions
+  )
 
   return (
     <AuthProvider>
