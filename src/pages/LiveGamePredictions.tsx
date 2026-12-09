@@ -55,8 +55,6 @@ interface ManualPreset {
 
 type PredictionSource = 'live' | 'manual'
 
-const COOLDOWN_MS = 15_000
-const COOLDOWN_STORAGE_KEY = 'live-prediction-cooldown-until'
 const REFRESH_MS = 30_000
 const manualTeams: GameTeams = { home_team: 'Home', away_team: 'Away' }
 
@@ -155,17 +153,6 @@ function isGameState(value: unknown): value is GameState {
   )
 }
 
-function readCooldownUntil(): number {
-  try {
-    const stored = window.localStorage.getItem(COOLDOWN_STORAGE_KEY)
-    const until = Number(stored)
-    return Number.isFinite(until) && until > Date.now() ? until : 0
-  } catch (error) {
-    console.error('Could not read the prediction cooldown.', error)
-    return 0
-  }
-}
-
 async function getApiError(response: Response): Promise<string> {
   const body = await response.text()
   if (!body) return `Request failed (HTTP ${response.status}).`
@@ -253,10 +240,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
   const [manualPredictionError, setManualPredictionError] = useState<string | null>(null)
   const [pendingSource, setPendingSource] = useState<PredictionSource>()
   const predictionLoading = pendingSource !== undefined
-  const [cooldownUntil, setCooldownUntil] = useState(readCooldownUntil)
-  const [clockNow, setClockNow] = useState(() => Date.now())
   const predictionInFlight = useRef(false)
-  const cooldownUntilRef = useRef(cooldownUntil)
   const liveSituationRevision = useRef(0)
 
   const selectedGame = games.find((game) => game.id === selectedGameId)
@@ -276,10 +260,6 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
   const possessionTeam = selectedGame && currentGameState
     ? getPossessionTeam(selectedGame, currentGameState)
     : null
-  const secondsUntilNextPrediction = Math.max(
-    0,
-    Math.ceil((cooldownUntil - clockNow) / 1000),
-  )
 
   useEffect(() => {
     if (mode !== 'live') return
@@ -380,31 +360,6 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     }
   }, [autoRefresh, mode, selectedEventId, selectedGameState])
 
-  useEffect(() => {
-    if (cooldownUntil <= Date.now()) return
-
-    const timer = window.setInterval(() => {
-      const now = Date.now()
-      setClockNow(now)
-      if (now >= cooldownUntil) window.clearInterval(timer)
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [cooldownUntil])
-
-  useEffect(() => {
-    function syncCooldown(event: StorageEvent) {
-      if (event.key !== COOLDOWN_STORAGE_KEY) return
-      const until = Number(event.newValue)
-      const nextCooldownUntil = Number.isFinite(until) && until > Date.now() ? until : 0
-      cooldownUntilRef.current = nextCooldownUntil
-      setCooldownUntil(nextCooldownUntil)
-      setClockNow(Date.now())
-    }
-
-    window.addEventListener('storage', syncCooldown)
-    return () => window.removeEventListener('storage', syncCooldown)
-  }, [])
-
   if (mode === 'past') return null
 
   async function requestPrediction(
@@ -412,7 +367,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     init: RequestInit,
     source: PredictionSource,
   ) {
-    if (predictionInFlight.current || Date.now() < cooldownUntilRef.current) return
+    if (predictionInFlight.current) return
 
     const revision = liveSituationRevision.current
     predictionInFlight.current = true
@@ -458,16 +413,6 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
           throw new Error('The prediction API returned data in an unexpected format.')
         }
         setManualPredictions(payload)
-      }
-
-      const nextCooldownUntil = Date.now() + COOLDOWN_MS
-      cooldownUntilRef.current = nextCooldownUntil
-      setCooldownUntil(nextCooldownUntil)
-      setClockNow(Date.now())
-      try {
-        window.localStorage.setItem(COOLDOWN_STORAGE_KEY, String(nextCooldownUntil))
-      } catch (error) {
-        console.error('Could not save the prediction cooldown.', error)
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not generate a prediction.'
@@ -555,9 +500,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
   const liveReady = Boolean(
     selectedGame?.state === 'in' && currentGameState && !stateLoading,
   )
-  const liveButtonDisabled =
-    !liveReady || predictionLoading || secondsUntilNextPrediction > 0
-  const manualButtonDisabled = predictionLoading || secondsUntilNextPrediction > 0
+  const liveButtonDisabled = !liveReady || predictionLoading
   const homeSpread = currentGameState
     ? currentGameState.posteam_is_home
       ? currentGameState.posteam_spread
@@ -652,25 +595,13 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
           </FilmGamePickerPopover>
           <div className="film-live-controls">
             <button type="button" className="film-control" disabled={liveButtonDisabled} onClick={predictLiveGame}>
-              {pendingSource === 'live' ? 'Predicting…' : secondsUntilNextPrediction > 0 ? `Wait ${secondsUntilNextPrediction}s` : 'Predict'}
+              {pendingSource === 'live' ? 'Predicting…' : 'Predict'}
             </button>
             <label className="live-predictions__auto-refresh">
               <input type="checkbox" checked={autoRefresh} onChange={(event) => setAutoRefresh(event.target.checked)} />
               Auto-refresh every 30 s
             </label>
           </div>
-          {secondsUntilNextPrediction > 0 && (
-            <div
-              className="live-predictions__cooldown"
-              role="progressbar"
-              aria-label="Prediction cooldown"
-              aria-valuemin={0}
-              aria-valuemax={15}
-              aria-valuenow={15 - secondsUntilNextPrediction}
-            >
-              <span style={{ width: `${((15 - secondsUntilNextPrediction) / 15) * 100}%` }} />
-            </div>
-          )}
           {currentGameState && possessionTeam && (
             <dl className="live-predictions__details">
               <div>
@@ -891,13 +822,9 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
           <button
             type="submit"
             className="live-predictions__action-button"
-            disabled={manualButtonDisabled}
+            disabled={predictionLoading}
           >
-            {pendingSource === 'manual'
-              ? 'Predicting…'
-              : secondsUntilNextPrediction > 0
-                ? `Wait ${secondsUntilNextPrediction}s`
-                : 'Predict'}
+            {pendingSource === 'manual' ? 'Predicting…' : 'Predict'}
           </button>
           <button
             type="button"
@@ -908,19 +835,6 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
             Reset
           </button>
         </div>
-
-        {secondsUntilNextPrediction > 0 && (
-          <div
-            className="live-predictions__cooldown"
-            role="progressbar"
-            aria-label="Prediction cooldown"
-            aria-valuemin={0}
-            aria-valuemax={15}
-            aria-valuenow={15 - secondsUntilNextPrediction}
-          >
-            <span style={{ width: `${((15 - secondsUntilNextPrediction) / 15) * 100}%` }} />
-          </div>
-        )}
       </form>
 
       <div className="film-content">

@@ -104,8 +104,6 @@ NextPlay NFL offers three forecast modes.
 - **Manual input** lets you set up a game situation using the form or drag the
   ball and first-down markers on the field. Choose **Predict** to compare calls.
 
-Live and manual predictions share a 15-second cooldown after a successful request.
-
 The matchup predictor uses completed regular-season schedules from nflverse to
 compare each team's scoring, record, and home/away performance. Its projected
 win chances combine those scoring averages with the selected venue and the
