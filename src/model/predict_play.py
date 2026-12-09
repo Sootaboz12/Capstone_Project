@@ -45,3 +45,8 @@ def predict_wp_by_play(model, game_state):
     probs = model.predict_proba(rows[FEATURES_PLAY])[:, 1]
 
     return pd.Series(probs, index=allowed, name="posteam_wp")
+
+def predict_wp_baseline(model, game_state):
+    #possession-team win probability from the game state alone, i.e. not conditional on the next play. model = the state-only model (gb_state)
+    rows = add_spread_features(pd.DataFrame([game_state]))
+    return float(model.predict_proba(rows[FEATURES])[0, 1])

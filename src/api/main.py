@@ -30,7 +30,7 @@ if str(SRC_ROOT) not in sys.path:
 from db.database import get_engine
 from model.old_predict import predict_wp_dictionary
 from model.get_live_state import get_live_state
-from model.predict_play import PLAY_TYPES, predict_wp_by_play
+from model.predict_play import PLAY_TYPES, predict_wp_by_play, predict_wp_baseline
 from api.auth import get_optional_user
 from api.save_prediction import save_prediction
 from api.get_predictions import get_predictions
@@ -43,18 +43,12 @@ app = FastAPI()
 if "cache_mode" not in get_config().model_fields_set:
     update_config(cache_mode="filesystem")
 
-# old_model = joblib.load(SRC_ROOT / "model" / "old_model.pkl")
+base_line = joblib.load(SRC_ROOT / "model" / "wp_baseline_model.joblib")
 
 model = joblib.load(SRC_ROOT / "model" / "wp_play_model.joblib")
 
 ESPN_URL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
 
-class oldGameState(BaseModel):
-    
-    game_seconds_remaining: int = Field(ge = 0, le = 3600)
-    down: int = Field(ge = 0, le = 4)
-    ydstogo: int = Field(ge = 1)
-    home_yardline_100: int = Field(ge = 0, le = 100)
     
 class GameState(BaseModel):
 
@@ -80,14 +74,14 @@ class GameState(BaseModel):
 def root():
     return {"message": "NFL Win Probability API is running"}
 
-# # old prediction for first prototype
-# @app.post("/predict/old")
-# def oldpredict(game_state : oldGameState):
-#     game_dict = game_state.model_dump()
+@app.post("/predict/baseline")
+def baseline_predict(game_state : GameState):
+    game_dict = game_state.model_dump()
         
-#     return predict_wp_dictionary(old_model, game_dict);
+    result = predict_wp_baseline(base_line, game_dict)
 
-# manual user input prediction on model in next_play_model
+    return {"baseline": result}
+
 @app.post("/predict")
 def predict(game_state : GameState, user_id: str | None = Depends(get_optional_user)):
     game_dict = game_state.model_dump()
