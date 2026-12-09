@@ -65,9 +65,8 @@ interface GameForecast {
   possessionIsHome: boolean
 }
 
-function FilmEvaluationBar({ game, possessionIsHome, baseline, baselineStatus, headingId }: GameForecast & {
+function FilmEvaluationBar({ game, possessionIsHome, baseline, headingId }: GameForecast & {
   baseline: number | null | undefined
-  baselineStatus: string
   headingId: string
 }) {
   const teamSides = [
@@ -88,7 +87,6 @@ function FilmEvaluationBar({ game, possessionIsHome, baseline, baselineStatus, h
           {hasBall && <span className="film-eval__possession">Has ball</span>}
         </div>
       ))}
-      {baseline == null && <p className="film-eval__unavailable" role="status">{baselineStatus}</p>}
       <div className="film-eval__track" aria-hidden="true">
         {teamSides.map(({ side, probability }) => probability !== null && probability > 0 && (
           <span key={side} className={`film-eval__segment--${side}`} style={{ flexGrow: probability }} />
@@ -105,15 +103,11 @@ function formatBaselineChange(probability: number, baseline: number) {
   return { value: `${sign}${Math.abs(change).toFixed(1)}`, isNegative: change < 0 }
 }
 
-export function FilmCalls({ down, context, predictions, baseline, loading, error, waitingMessage, loadingMessage, snapId }: {
+export function FilmCalls({ down, context, predictions, baseline, snapId }: {
   down?: number
   context: GameForecast
   predictions: PredictionMap | null
   baseline: number | null | undefined
-  loading: boolean
-  error: string | null
-  waitingMessage?: string
-  loadingMessage?: string
   snapId?: number
 }) {
   const [selection, setSelection] = useState<{ call: PlayCall; snapId?: number }>()
@@ -124,15 +118,10 @@ export function FilmCalls({ down, context, predictions, baseline, loading, error
   const chosenCall = selection?.snapId === snapId ? selection?.call : undefined
   const selectedCall = chosenCall && calls.includes(chosenCall) && predictions?.[chosenCall] !== undefined
     ? chosenCall : bestCall
-  const baselineStatus = baseline === null || error ? 'Baseline unavailable'
-    : loading || predictions ? 'Calculating…' : 'Awaiting prediction'
-  const status = error ?? (loading ? loadingMessage ?? 'Loading model estimates…'
-    : !predictions ? waitingMessage
-    : typeof baseline === 'number' ? 'Changes from the baseline are shown in percentage points.' : '')
 
   return (
     <section className="film-compare" aria-labelledby={headingId}>
-      <FilmEvaluationBar {...context} baseline={baseline} baselineStatus={baselineStatus} headingId={headingId} />
+      <FilmEvaluationBar {...context} baseline={baseline} headingId={headingId} />
       <ul className="film-calls" aria-label="Compare play calls">
         {calls.map((call) => {
           const probability = predictions?.[call]
@@ -157,7 +146,6 @@ export function FilmCalls({ down, context, predictions, baseline, loading, error
           )
         })}
       </ul>
-      <p className="film-compare__status" role={error ? 'alert' : 'status'}>{status}</p>
     </section>
   )
 }

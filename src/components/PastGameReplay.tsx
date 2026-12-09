@@ -58,10 +58,9 @@ function useReplayRequest<T>(url: string, attempt: number, enabled = true): Requ
   return result ?? { status: 'loading' }
 }
 
-function PlayPrediction({ play, snapNumber, game }: { play: PastPlay; snapNumber: number; game: GameTeams }) {
+function PlayPrediction({ play, game }: { play: PastPlay; game: GameTeams }) {
   const [forecast, setForecast] = useState<{
     play: PastPlay
-    snapNumber: number
     predictions: PredictionMap | null
     baseline: number | null
   }>()
@@ -80,20 +79,18 @@ function PlayPrediction({ play, snapNumber, game }: { play: PastPlay; snapNumber
     }).then((data) => isPredictionMap(data) ? data : null).catch(() => null)
 
     void Promise.all([predictions, fetchBaseline(body, controller.signal)]).then(([predictions, baseline]) => {
-      if (!controller.signal.aborted) setForecast({ play, snapNumber, predictions, baseline })
+      if (!controller.signal.aborted) setForecast({ play, predictions, baseline })
     })
 
     return () => controller.abort()
-  }, [play, snapNumber, loading])
+  }, [play, loading])
 
   const displayedPlay = forecast?.play ?? play
   const { state } = displayedPlay
   return <FilmCalls down={state.down}
     context={{ game, possessionIsHome: state.posteam_is_home }}
     predictions={forecast?.predictions ?? null} baseline={forecast?.baseline}
-    snapId={displayedPlay.play_id} loading={loading}
-    loadingMessage={forecast && `Showing snap ${forecast.snapNumber} while snap ${snapNumber} loads…`}
-    error={!loading && !forecast?.predictions ? 'Could not calculate win probabilities for this snap.' : null} />
+    snapId={displayedPlay.play_id} />
 }
 
 function ReplayBoard({ game, plays, picker }: { game: PastGame; plays: PastPlay[]; picker: ReactNode }) {
@@ -146,7 +143,7 @@ function ReplayBoard({ game, plays, picker }: { game: PastGame; plays: PastPlay[
       <div className="film-content">
         <FilmStage game={game} state={state} clock={`${quarterLabel(play.quarter)} · ${play.clock}`}
           snapCount={`Snap ${String(index + 1).padStart(2, '0')}/${plays.length}`} />
-        <PlayPrediction play={play} snapNumber={index + 1} game={game} />
+        <PlayPrediction play={play} game={game} />
       </div>
     </article>
   )

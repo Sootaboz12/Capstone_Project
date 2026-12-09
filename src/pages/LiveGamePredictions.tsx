@@ -236,8 +236,6 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
   const [manualPredictions, setManualPredictions] = useState<PredictionMap | null>(null)
   const [manualInputs, setManualInputs] = useState<ManualInputs>(DEFAULT_MANUAL_INPUTS)
   const [selectedPreset, setSelectedPreset] = useState('')
-  const [livePredictionError, setLivePredictionError] = useState<string | null>(null)
-  const [manualPredictionError, setManualPredictionError] = useState<string | null>(null)
   const [pendingSource, setPendingSource] = useState<PredictionSource>()
   const predictionLoading = pendingSource !== undefined
   const predictionInFlight = useRef(false)
@@ -372,8 +370,6 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     const revision = liveSituationRevision.current
     predictionInFlight.current = true
     setPendingSource(source)
-    if (source === 'live') setLivePredictionError(null)
-    else setManualPredictionError(null)
 
     try {
       const { data: { session }, error } = await supabase.auth.getSession()
@@ -414,10 +410,8 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
         }
         setManualPredictions(payload)
       }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not generate a prediction.'
-      if (source === 'manual') setManualPredictionError(message)
-      else if (revision === liveSituationRevision.current) setLivePredictionError(message)
+    } catch {
+      // Keep the current forecast available when a prediction request fails.
     } finally {
       predictionInFlight.current = false
       setPendingSource(undefined)
@@ -459,7 +453,6 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     })
     setSelectedPreset('')
     setManualPredictions(null)
-    setManualPredictionError(null)
   }
 
   const moveManualMarker: MoveFieldMarker = (marker, yard) => {
@@ -477,7 +470,6 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     liveSituationRevision.current += 1
     setSelectedGameId(gameId)
     setLiveSituation(null)
-    setLivePredictionError(null)
   }
 
   function selectPreset(presetId: string) {
@@ -486,14 +478,12 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     if (!preset) return
     setManualInputs(preset.inputs)
     setManualPredictions(null)
-    setManualPredictionError(null)
   }
 
   function resetManualInputs() {
     setSelectedPreset('')
     setManualInputs(DEFAULT_MANUAL_INPUTS)
     setManualPredictions(null)
-    setManualPredictionError(null)
   }
 
   const liveGames = games.filter((game) => game.state === 'in')
@@ -628,9 +618,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
           )}
           {currentGameState && (
             <FilmCalls down={currentGameState.down} context={{ game: liveTeams, possessionIsHome: currentGameState.posteam_is_home }}
-              predictions={currentSituation?.predictions ?? null} baseline={liveBaseline} loading={pendingSource === 'live'}
-              error={livePredictionError}
-              waitingMessage={liveReady ? 'Select Predict to calculate win probabilities.' : undefined} />
+              predictions={currentSituation?.predictions ?? null} baseline={liveBaseline} />
           )}
         </div>
       </article>
@@ -842,8 +830,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
           clock={`Q${manualInputs.quarter} · ${formatClock(manualInputs.secondsRemaining)}`}
           onMoveMarker={moveManualMarker} />
         <FilmCalls down={manualInputs.down} context={{ game: manualTeams, possessionIsHome: manualGameState.posteam_is_home }}
-          predictions={manualPredictions} baseline={manualBaseline} loading={pendingSource === 'manual'}
-          error={manualPredictionError} waitingMessage="Select Predict to calculate win probabilities." />
+          predictions={manualPredictions} baseline={manualBaseline} />
       </div>
     </article>
   )
