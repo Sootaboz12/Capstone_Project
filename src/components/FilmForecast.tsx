@@ -102,7 +102,7 @@ function FilmEvaluationBar({ game, possessionIsHome, baseline, baselineStatus, h
 function formatBaselineChange(probability: number, baseline: number) {
   const change = Number(((probability - baseline) * 100).toFixed(1))
   const sign = change < 0 ? '−' : change > 0 ? '+' : ''
-  return `${sign}${Math.abs(change).toFixed(1)} pp`
+  return { value: `${sign}${Math.abs(change).toFixed(1)}`, isNegative: change < 0 }
 }
 
 export function FilmCalls({ down, context, predictions, baseline, loading, error, waitingMessage }: {
@@ -114,10 +114,14 @@ export function FilmCalls({ down, context, predictions, baseline, loading, error
   error: string | null
   waitingMessage?: string
 }) {
-  const [selection, setSelection] = useState<PlayCall>('pass')
+  const [selection, setSelection] = useState<PlayCall>()
   const headingId = useId()
   const calls = down === undefined || down === 4 ? playCalls : playCalls.slice(0, 2)
-  const selectedCall = calls.includes(selection) ? selection : 'pass'
+  const bestProbability = Math.max(...calls.map((call) => predictions?.[call] ?? -Infinity))
+  const bestCall = calls.find((call) => predictions?.[call] === bestProbability)
+  const selectedCall = selection && calls.includes(selection) && predictions?.[selection] !== undefined
+    ? selection
+    : bestCall
   const baselineStatus = baseline === null || error ? 'Baseline unavailable'
     : loading || predictions ? 'Calculating…' : 'Awaiting prediction'
   const status = error ?? (loading ? 'Loading model estimates…'
@@ -136,13 +140,16 @@ export function FilmCalls({ down, context, predictions, baseline, loading, error
 
           return (
             <li key={call}>
-              <button type="button" className="film-call" aria-pressed={call === selectedCall}
+              <button type="button" className="film-call" data-best={call === bestCall || undefined}
+                aria-pressed={call === selectedCall}
                 aria-disabled={probability === undefined} onClick={() => {
                   if (probability !== undefined) setSelection(call)
                 }}>
                 <strong className="film-call__name">{playLabels[call]}</strong>
                 <span className="film-call__probability">{probability === undefined ? '—' : formatProbability(probability)}</span>
-                <span className="film-call__change">{change ?? '—'}</span>
+                <span className="film-call__change" data-negative={change?.isNegative || undefined}>
+                  {change ? <>{change.value}<span>{' pp'}</span></> : '—'}
+                </span>
               </button>
             </li>
           )
