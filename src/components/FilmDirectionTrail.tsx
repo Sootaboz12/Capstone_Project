@@ -1,62 +1,74 @@
-import type { CSSProperties } from 'react'
-import replay2 from '../app/assets/film-room/trail-replay-2.svg'
-import replay3 from '../app/assets/film-room/trail-replay-3.svg'
-import replay4 from '../app/assets/film-room/trail-replay-4.svg'
-import replay5 from '../app/assets/film-room/trail-replay-5.svg'
-import replay6 from '../app/assets/film-room/trail-replay-6.svg'
-import replay7 from '../app/assets/film-room/trail-replay-7.svg'
-import live2 from '../app/assets/film-room/trail-live-2.svg'
-import live3 from '../app/assets/film-room/trail-live-3.svg'
-import live4 from '../app/assets/film-room/trail-live-4.svg'
-import live5 from '../app/assets/film-room/trail-live-5.svg'
-import live6 from '../app/assets/film-room/trail-live-6.svg'
-import live7 from '../app/assets/film-room/trail-live-7.svg'
-import live8 from '../app/assets/film-room/trail-live-8.svg'
-import live9 from '../app/assets/film-room/trail-live-9.svg'
+import { useId, useSyncExternalStore } from 'react'
+
+const motionPreference = '(prefers-reduced-motion: no-preference)'
+
+function subscribeToMotionPreference(onChange: () => void) {
+  const media = window.matchMedia(motionPreference)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}
 
 const trails = {
-  replay: {
-    step: 91.776, fadeOut: .135, opacity: [0, .65, .52, .39, .29, .19, .105],
-    chevrons: [
-      [replay2, 95.4259], [replay2, 95.4259], [replay3, 88.887], [replay4, 82.3481],
-      [replay5, 83.6667], [replay6, 89.3901], [replay7, 95.1134],
-    ],
-  },
-  live: {
-    step: 101.464, fadeOut: .14, opacity: [0, .65, .55, .455, .36, .28, .21, .15, .115],
-    chevrons: [
-      [live2, 112.027], [live2, 112.027], [live3, 104.798], [live4, 97.5687],
-      [live5, 90.3394], [live6, 83.1102], [live7, 83.6036], [live8, 89.9312], [live9, 96.2589],
-    ],
-  },
-} as const
+  replay: { spacing: 11.3, opacity: [.65, .52, .39, .29, .19, .105] },
+  live: { spacing: 12.5, opacity: [.65, .55, .455, .36, .28, .21, .15, .115] },
+}
 
-export default function FilmDirectionTrail({ mode, ballX, attacksLeft }: {
+// The Figma outline in field coordinates: downfield yards and SVG depth.
+const outline = [[2, 82], [10, 132], [2, 190], [0, 180], [6.8, 132], [0, 90]] as const
+
+export default function FilmDirectionTrail({ mode, ballYard, xAt }: {
   mode: keyof typeof trails
-  ballX: number
-  attacksLeft: boolean
+  ballYard: number
+  xAt: (yard: number, y: number) => number
 }) {
-  const { chevrons, opacity, step, fadeOut } = trails[mode]
-  const direction = attacksLeft ? -1 : 1
+  const gradientId = useId()
+  const animate = useSyncExternalStore(subscribeToMotionPreference, () => window.matchMedia(motionPreference).matches, () => false)
+  const { spacing, opacity } = trails[mode]
+  const remaining = Math.max(0, 100 - ballYard)
+
+  function pathAt(distance: number) {
+    return outline.map(([yard, y], index) =>
+      `${index === 0 ? 'M' : 'L'} ${xAt(ballYard + distance + yard, y)} ${y}`,
+    ).join(' ') + ' Z'
+  }
+
+  function opacityAt(distance: number) {
+    const slot = distance / spacing
+    const index = Math.min(Math.floor(slot), opacity.length - 1)
+    const current = opacity[index]
+    const next = opacity[index + 1] ?? current
+    const brightness = current + (next - current) * (slot - index)
+    const fadeIn = Math.min(1, slot / .15)
+    const fadeOut = Math.max(0, Math.min(1, (remaining - distance) / (spacing * .55)))
+    return brightness * fadeIn * fadeOut
+  }
 
   return (
-    <g aria-hidden="true" transform={`translate(${ballX} 0) scale(${direction} 1)`}>
-      {chevrons.map(([asset, width], index) => {
-        // The lead frame exports as a transparent placeholder. Reuse the adjacent
-        // chevron for the short fade-in that feeds the rest of the trail.
-        const assetOpacity = opacity[Math.max(index, 1)]
-        const endOpacity = opacity[index + 1] ?? 0
+    <g aria-hidden="true" fill={`url(#${gradientId})`}>
+      <defs>
+        <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="82" y2="190">
+          <stop offset="0" stopColor="#adc7a1" stopOpacity=".62" />
+          <stop offset=".55" stopColor="#adc7a1" stopOpacity=".91" />
+          <stop offset="1" stopColor="#adc7a1" stopOpacity=".79" />
+        </linearGradient>
+      </defs>
+      {Array.from({ length: Math.ceil(remaining / spacing) }, (_, index) => {
+        const start = index * spacing
+        const end = (index + 1) * spacing
+        const opacityFrames = [start, start + spacing * .15, start + spacing * .5, end].map(opacityAt)
+        // Adjacent slots meet at the same projected outline and opacity.
+        // The only chevrons that enter or leave the train do so at zero opacity.
         return (
-          <image key={index} className="film-field__chevron"
-            data-phase={index === 0 ? 'enter' : index === chevrons.length - 1 ? 'exit' : undefined}
-            href={asset} x={index * step - width} y="82" width={width} height="110"
-            style={{
-              '--trail-step': `${step}px`,
-              '--trail-exit-stop': `${fadeOut * 100}%`,
-              // Figma bakes the starting opacity into each SVG export.
-              '--trail-from': opacity[index] / assetOpacity,
-              '--trail-to': endOpacity / assetOpacity,
-            } as CSSProperties} />
+          <path key={index} className="film-field__chevron" d={pathAt(start)}
+            opacity={animate ? opacityFrames[0] : opacityAt(start + spacing * .15)}>
+            {animate && (
+              <>
+                <animate attributeName="d" from={pathAt(start)} to={pathAt(end)} dur="2.5s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values={opacityFrames.join(';')} keyTimes="0;.15;.5;1"
+                  dur="2.5s" repeatCount="indefinite" />
+              </>
+            )}
+          </path>
         )
       })}
     </g>

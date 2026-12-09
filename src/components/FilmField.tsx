@@ -74,7 +74,8 @@ export default function FilmField({ game, state, mode, onMoveMarker }: FieldProp
 
   return (
     <figure className="film-field">
-      <svg viewBox="0 0 1002 325" role="img" aria-label={`${sides[0]} attacks ${attacksLeft ? 'left' : 'right'}. Ball at ${ballLabel}. ${targetLabel}, ${distance} yards to go.`}>
+      <svg viewBox={fixedSides ? '-20 0 1042 325' : '0 0 1002 325'} role="img"
+        aria-label={`${sides[0]} attacks ${attacksLeft ? 'left' : 'right'}. Ball at ${ballLabel}. ${targetLabel}, ${distance} yards to go.`}>
         <defs>
           {fixedSides && <clipPath id={trailClipId}><polygon points={border} /></clipPath>}
           <pattern id={patternId} patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(18)">
@@ -95,7 +96,7 @@ export default function FilmField({ game, state, mode, onMoveMarker }: FieldProp
         <polygon points={region} fill={`url(#${patternId})`} />
         {mode !== 'manual' && (
           <g clipPath={`url(#${trailClipId})`}>
-            <FilmDirectionTrail mode={mode} ballX={point(spot, 132)} attacksLeft={attacksLeft} />
+            <FilmDirectionTrail mode={mode} ballYard={spot} xAt={point} />
           </g>
         )}
         {showGoalLine && <path className="film-field__goal-line"

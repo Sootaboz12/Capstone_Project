@@ -225,7 +225,7 @@ body:has(.page--film) #root { max-width: none; }
   color: #f0f5eb;
   font: 700 clamp(24px, 2.3vw, 33px)/1.1 var(--sans);
 }
-.film-stage--matchup .film-field svg { max-block-size: 330px; }
+.film-stage--matchup .film-field svg { height: auto; max-block-size: none; }
 .film-stage--matchup + .film-compare { margin-top: 27px; }
 .film-compare { margin-top: 22px; }
 .film-compare__heading { min-height: 31px; margin-bottom: 14px; }
@@ -369,7 +369,6 @@ body:has(.page--film) #root { max-width: none; }
   .film-field svg { max-block-size: max(180px, calc(100dvh - 570px)); }
   .film-content:has(> .film-stage--matchup) { grid-template-rows: auto 1fr; }
   .film-stage--matchup { min-height: clamp(320px, calc(100dvh - 461px), 459px); }
-  .film-stage--matchup .film-field svg { max-block-size: clamp(195px, calc(100dvh - 590px), 330px); }
 
   .film-desk, .film-snaps {
     display: flex;
@@ -397,34 +396,6 @@ body:has(.page--film) #root { max-width: none; }
 .film-field__goal-line { fill: none; stroke: #ebc98f; stroke-width: 2; }
 .film-field__goal-label { fill: #ebc98f; }
 .film-field__distance-badge { text-shadow: 0 1px 6px rgba(10, 23, 17, .84); }
-.film-field__chevron { opacity: var(--trail-from); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .film-field__chevron { animation: film-chevron-travel 2s linear infinite, film-chevron-fade 2s linear infinite; }
-  .film-field__chevron[data-phase='enter'] { animation-name: film-chevron-travel, film-chevron-enter; }
-  .film-field__chevron[data-phase='exit'] {
-    animation-name: film-chevron-travel, film-chevron-exit;
-    animation-timing-function: linear, linear(0, 1 var(--trail-exit-stop), 1);
-  }
-}
-
-@keyframes film-chevron-travel {
-  to { transform: translateX(var(--trail-step)); }
-}
-
-@keyframes film-chevron-fade {
-  to { opacity: var(--trail-to); }
-}
-
-@keyframes film-chevron-enter {
-  90% { opacity: 0; }
-  to { opacity: var(--trail-to); }
-}
-
-@keyframes film-chevron-exit {
-  to { opacity: 0; }
-}
-
 .film-field__grip { --grip: #adedcd; cursor: ew-resize; touch-action: none; user-select: none; }
 .film-field__grip[data-field-marker='first-down'] { --grip: #ffdb8f; }
 .film-field__grip circle { fill: #102b25; stroke: var(--grip); stroke-width: 2; }
