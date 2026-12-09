@@ -55,11 +55,10 @@
 }
 
 .live-predictions__manual-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 16px;
-  margin-top: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: auto;
 }
 
 .live-predictions__action-button,
@@ -68,7 +67,7 @@
   min-height: 36px;
   align-items: center;
   justify-content: center;
-  padding: 7px 14px;
+  padding: 7px 6px;
   border: 1px solid var(--accent);
   border-radius: 5px;
   background: #263a34;
@@ -138,6 +137,8 @@
 }
 
 .live-predictions__fieldset {
+  display: grid;
+  gap: 8px;
   min-width: 0;
   padding: 0;
   margin: 0;
@@ -147,19 +148,14 @@
 .live-predictions__manual-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 12px;
+  gap: 8px;
 }
 
 .live-predictions__input-group {
   display: grid;
   align-content: start;
-  gap: 7px;
+  gap: 3px;
   min-width: 0;
-}
-
-.live-predictions__input-group .live-predictions__select {
-  margin-top: 0;
 }
 
 .live-predictions__input-group label,
@@ -167,7 +163,7 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 5px;
 }
 
 .live-predictions__input-group output,
@@ -181,7 +177,7 @@
 .live-predictions__input-group input[type='range'],
 .live-predictions__range-group input[type='range'] {
   width: 100%;
-  min-height: 24px;
+  min-height: 18px;
   margin: 0;
   accent-color: var(--accent);
   cursor: pointer;
@@ -189,8 +185,12 @@
 
 .live-predictions__range-group {
   display: grid;
-  gap: 4px;
-  margin-top: 9px;
+  gap: 2px;
+}
+
+.live-predictions__field-position label {
+  display: grid;
+  gap: 1px;
 }
 
 .live-predictions__range-group small {
@@ -198,30 +198,21 @@
 }
 
 .live-predictions__timeouts {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: grid;
+  gap: 3px;
 }
-
-.live-predictions__fieldset > .live-predictions__select { margin-top: 5px; }
-.live-predictions__timeouts label { gap: 5px; }
+.live-predictions__timeouts .live-predictions__input-group label > span { color: var(--text-dim); }
 
 .film-control:disabled { opacity: .55; cursor: not-allowed; }
 .film-replay--manual .film-desk > h2 { font: 500 11px/1.3 var(--film-mono); letter-spacing: .08em; }
 
-@media (min-width: 861px) {
-  .film-replay--manual .film-desk {
-    contain: size;
-  }
+.film-replay--manual .film-desk .live-predictions__fieldset { flex-shrink: 0; }
+.film-replay--manual .film-desk .live-predictions__cooldown { margin-top: 0; }
 
-  .film-replay--manual .film-desk > :not(fieldset) {
-    flex-shrink: 0;
-  }
-
-  .film-replay--manual .live-predictions__fieldset {
-    flex: 1;
-    min-block-size: 0;
-    padding: 3px;
-    overflow-y: auto;
-    scrollbar-color: #829d8d #29433a;
-    scrollbar-width: thin;
-  }
+@media (min-width: 861px) and (max-height: 660px) {
+  .live-predictions__fieldset { gap: 5px; }
+  .live-predictions__manual-grid { row-gap: 6px; }
+  .live-predictions__select { min-height: 29px; padding-block: 3px; }
+  .live-predictions__input-group input[type='range'],
+  .live-predictions__range-group input[type='range'] { min-height: 16px; }
 }

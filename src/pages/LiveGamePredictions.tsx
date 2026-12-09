@@ -713,22 +713,24 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
       <form className="film-desk" onSubmit={predictManualState}>
         <h2 className="film-kicker">Game situation</h2>
         <fieldset className="live-predictions__fieldset" disabled={predictionLoading}>
-          <label className="live-predictions__field-label" htmlFor="manual-preset">Start from an example</label>
-          <select
-            id="manual-preset"
-            className="live-predictions__select"
-            value={selectedPreset}
-            onChange={(event) => selectPreset(event.target.value)}
-          >
-            <option value="">Choose a preset…</option>
-            {MANUAL_PRESETS.map((preset) => (
-              <option key={preset.id} value={preset.id}>{preset.label}</option>
-            ))}
-          </select>
+          <label className="live-predictions__input-group" htmlFor="manual-preset">
+            <span>Preset</span>
+            <select
+              id="manual-preset"
+              className="live-predictions__select"
+              value={selectedPreset}
+              onChange={(event) => selectPreset(event.target.value)}
+            >
+              <option value="">Choose a preset…</option>
+              {MANUAL_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>{preset.label}</option>
+              ))}
+            </select>
+          </label>
 
           <div className="live-predictions__manual-grid">
             <label className="live-predictions__input-group" htmlFor="manual-possession">
-              <span>Team with the ball</span>
+              <span>Possession</span>
               <select
                 id="manual-possession"
                 className="live-predictions__select"
@@ -767,7 +769,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
             </label>
             <div className="live-predictions__input-group">
               <label htmlFor="manual-time">
-                <span>Time left in quarter</span>
+                <span>Clock</span>
                 <output>{formatClock(manualInputs.secondsRemaining)}</output>
               </label>
               <input
@@ -782,43 +784,43 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
             </div>
           </div>
 
-          <div className="live-predictions__range-group">
-            <label htmlFor="manual-ball-position">
-              <span>Ball on</span>
-              <output>{formatBallPosition(manualInputs.ballPosition)}</output>
-            </label>
-            <input
-              id="manual-ball-position"
-              type="range"
-              min="1"
-              max="99"
-              step="1"
-              value={manualInputs.ballPosition}
-              onChange={(event) => updateManualInput('ballPosition', Number(event.target.value))}
-            />
-            <small>Own end zone is on the left.</small>
-          </div>
+          <div className="live-predictions__manual-grid live-predictions__field-position">
+            <div className="live-predictions__range-group">
+              <label htmlFor="manual-ball-position">
+                <span>Ball on</span>
+                <output>{formatBallPosition(manualInputs.ballPosition)}</output>
+              </label>
+              <input
+                id="manual-ball-position"
+                type="range"
+                min="1"
+                max="99"
+                step="1"
+                value={manualInputs.ballPosition}
+                onChange={(event) => updateManualInput('ballPosition', Number(event.target.value))}
+              />
+            </div>
 
-          <div className="live-predictions__range-group">
-            <label htmlFor="manual-yards-to-go">
-              <span>Yards to go</span>
-              <output>{manualInputs.yardsToGo}</output>
-            </label>
-            <input
-              id="manual-yards-to-go"
-              type="range"
-              min="1"
-              max={Math.min(50, 100 - manualInputs.ballPosition)}
-              step="1"
-              value={manualInputs.yardsToGo}
-              onChange={(event) => updateManualInput('yardsToGo', Number(event.target.value))}
-            />
-            <small>Capped at the goal line.</small>
+            <div className="live-predictions__range-group">
+              <label htmlFor="manual-yards-to-go">
+                <span>Yards to go</span>
+                <output>{manualInputs.yardsToGo}</output>
+              </label>
+              <input
+                id="manual-yards-to-go"
+                type="range"
+                min="1"
+                max={Math.min(50, 100 - manualInputs.ballPosition)}
+                step="1"
+                value={manualInputs.yardsToGo}
+                onChange={(event) => updateManualInput('yardsToGo', Number(event.target.value))}
+              />
+            </div>
           </div>
 
           <div className="live-predictions__range-group">
             <label htmlFor="manual-score-differential">
-              <span>Score: team with the ball leads by</span>
+              <span>Offense lead</span>
               <output>{manualInputs.scoreDifferential > 0 ? '+' : ''}{manualInputs.scoreDifferential}</output>
             </label>
             <input
@@ -830,49 +832,52 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
               value={manualInputs.scoreDifferential}
               onChange={(event) => updateManualInput('scoreDifferential', Number(event.target.value))}
             />
-            <small>Negative values mean the offense is trailing.</small>
           </div>
 
-          <div className="live-predictions__manual-grid live-predictions__timeouts">
-            <div className="live-predictions__input-group">
-              <label htmlFor="manual-offense-timeouts">
-                <span>Offense timeouts</span>
-                <output>{manualInputs.posteamTimeouts}</output>
-              </label>
-              <input
-                id="manual-offense-timeouts"
-                type="range"
-                min="0"
-                max="3"
-                step="1"
-                value={manualInputs.posteamTimeouts}
-                onChange={(event) => updateManualInput('posteamTimeouts', Number(event.target.value))}
-              />
-            </div>
-            <div className="live-predictions__input-group">
-              <label htmlFor="manual-defense-timeouts">
-                <span>Defense timeouts</span>
-                <output>{manualInputs.defteamTimeouts}</output>
-              </label>
-              <input
-                id="manual-defense-timeouts"
-                type="range"
-                min="0"
-                max="3"
-                step="1"
-                value={manualInputs.defteamTimeouts}
-                onChange={(event) => updateManualInput('defteamTimeouts', Number(event.target.value))}
-              />
+          <div className="live-predictions__timeouts" role="group" aria-labelledby="manual-timeouts-heading">
+            <p id="manual-timeouts-heading" className="live-predictions__field-label">Timeouts</p>
+            <div className="live-predictions__manual-grid">
+              <div className="live-predictions__input-group">
+                <label htmlFor="manual-offense-timeouts">
+                  <span>Offense<span className="sr-only"> timeouts</span></span>
+                  <output>{manualInputs.posteamTimeouts}</output>
+                </label>
+                <input
+                  id="manual-offense-timeouts"
+                  type="range"
+                  min="0"
+                  max="3"
+                  step="1"
+                  value={manualInputs.posteamTimeouts}
+                  onChange={(event) => updateManualInput('posteamTimeouts', Number(event.target.value))}
+                />
+              </div>
+              <div className="live-predictions__input-group">
+                <label htmlFor="manual-defense-timeouts">
+                  <span>Defense<span className="sr-only"> timeouts</span></span>
+                  <output>{manualInputs.defteamTimeouts}</output>
+                </label>
+                <input
+                  id="manual-defense-timeouts"
+                  type="range"
+                  min="0"
+                  max="3"
+                  step="1"
+                  value={manualInputs.defteamTimeouts}
+                  onChange={(event) => updateManualInput('defteamTimeouts', Number(event.target.value))}
+                />
+              </div>
             </div>
           </div>
 
           <div className="live-predictions__range-group">
             <label htmlFor="manual-home-spread">
-              <span>Pre-game spread</span>
+              <span>Home spread</span>
               <output>{formatSpread('Home', manualInputs.homeSpread)}</output>
             </label>
             <input
               id="manual-home-spread"
+              aria-describedby="manual-home-spread-note"
               type="range"
               min="-14"
               max="14"
@@ -880,7 +885,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
               value={manualInputs.homeSpread}
               onChange={(event) => updateManualInput('homeSpread', Number(event.target.value))}
             />
-            <small>Positive values favor the home team.</small>
+            <small id="manual-home-spread-note">Move right to favor Home.</small>
           </div>
         </fieldset>
 

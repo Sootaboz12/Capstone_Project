@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import FilmField from './FilmField'
 import type { MoveFieldMarker } from './fieldDrag'
 import {
-  ballSpot, downDistance, lineToGain, offenseName, playCalls, playLabels, possessionTeams, teamName, yardLineLabel,
+  downDistance, playCalls, playLabels, teamName,
   type FieldState, type GameTeams, type PlayCall, type PredictionMap,
 } from '../data/filmRoom'
 
@@ -17,46 +17,28 @@ export function FilmStage({ game, state, clock, snapCount, onMoveMarker }: {
   snapCount?: string
   onMoveMarker?: MoveFieldMarker
 }) {
-  const sides = possessionTeams(game, state)
-  const offense = offenseName(game, state)
-  const target = lineToGain(state)
-
-  if (!onMoveMarker) {
-    return (
-      <div className="film-stage film-stage--matchup">
-        <header className="film-matchup-heading">
-          <div className="film-matchup-heading__away">
-            <p>Away</p>
-            <strong>{teamName(game.away_team)}</strong>
-          </div>
-          <div className="film-matchup-heading__situation">
-            <p>Pre-snap</p>
-            <h1>{downDistance(state)}</h1>
-            <p className={snapCount ? 'sr-only' : undefined} aria-live="polite">{snapCount ? `${snapCount} · ${clock}` : clock}</p>
-          </div>
-          <div className="film-matchup-heading__home">
-            <p>Home</p>
-            <strong>{teamName(game.home_team)}</strong>
-          </div>
-        </header>
-        <FilmField game={game} state={state} mode={snapCount ? 'replay' : 'live'} />
-      </div>
-    )
-  }
+  const mode = snapCount || onMoveMarker ? 'replay' : 'live'
+  const awayRole = state.posteam_is_home ? 'Defense' : 'Offense'
+  const homeRole = state.posteam_is_home ? 'Offense' : 'Defense'
 
   return (
     <div className="film-stage">
-      <header>
-        <p className="film-kicker">Pre-snap view</p>
-        <p className="film-stage__snap" aria-live="polite">{snapCount ?? clock}{snapCount && <span className="sr-only"> · {clock}</span>}</p>
-        <h1>{downDistance(state)}</h1>
-        <p className="film-stage__note">The field stays fixed while you compare calls.</p>
+      <header className="film-matchup-heading">
+        <div className="film-matchup-heading__away">
+          <p>{onMoveMarker ? awayRole : 'Away'}</p>
+          <strong>{teamName(game.away_team)}</strong>
+        </div>
+        <div className="film-matchup-heading__situation">
+          <p>Pre-snap</p>
+          <h1>{downDistance(state)}</h1>
+          <p className={snapCount ? 'sr-only' : undefined} aria-live="polite">{snapCount ? `${snapCount} · ${clock}` : clock}</p>
+        </div>
+        <div className="film-matchup-heading__home">
+          <p>{onMoveMarker ? homeRole : 'Home'}</p>
+          <strong>{teamName(game.home_team)}</strong>
+        </div>
       </header>
-      <FilmField game={game} state={state} mode="manual" onMoveMarker={onMoveMarker} />
-      <footer>
-        <span>{offense} on offense</span>
-        <span>Ball {yardLineLabel(ballSpot(state), sides)} → {target === 100 ? 'Goal line' : `First down ${yardLineLabel(target, sides)}`}</span>
-      </footer>
+      <FilmField game={game} state={state} mode={mode} onMoveMarker={onMoveMarker} />
     </div>
   )
 }
