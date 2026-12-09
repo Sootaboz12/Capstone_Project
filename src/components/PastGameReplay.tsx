@@ -5,7 +5,7 @@ import {
   ballSpot, downDistance, isPredictionMap, possessionTeams, quarterLabel, teamName, yardLineLabel,
   type GameState, type GameTeams, type PredictionMap,
 } from '../data/filmRoom'
-import { useBaseline } from '../libs/useBaseline'
+import { fetchBaseline } from '../libs/useBaseline'
 import snapDot from '../app/assets/film-room/snap-dot.svg'
 import snapDotViewing from '../app/assets/film-room/snap-dot-viewing.svg'
 
@@ -58,34 +58,42 @@ function useReplayRequest<T>(url: string, attempt: number, enabled = true): Requ
   return result ?? { status: 'loading' }
 }
 
-function PlayPrediction({ state, game }: { state: GameState; game: GameTeams }) {
-  const [predictions, setPredictions] = useState<PredictionMap | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const baseline = useBaseline(state)
+function PlayPrediction({ play, snapNumber, game }: { play: PastPlay; snapNumber: number; game: GameTeams }) {
+  const [forecast, setForecast] = useState<{
+    play: PastPlay
+    snapNumber: number
+    predictions: PredictionMap | null
+    baseline: number | null
+  }>()
+  const loading = forecast?.play !== play
 
   useEffect(() => {
-    const controller = new AbortController()
+    if (!loading) return
 
-    void fetchJson<unknown>('/predict', {
+    const controller = new AbortController()
+    const body = JSON.stringify(play.state)
+    const predictions = fetchJson<unknown>('/predict', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(state),
+      body,
       signal: controller.signal,
-    }).then((data) => {
-      if (controller.signal.aborted) return
-      if (isPredictionMap(data)) setPredictions(data)
-      else setError('Could not calculate win probabilities for this snap.')
-    }).catch(() => {
-      if (!controller.signal.aborted) setError('Could not calculate win probabilities for this snap.')
+    }).then((data) => isPredictionMap(data) ? data : null).catch(() => null)
+
+    void Promise.all([predictions, fetchBaseline(body, controller.signal)]).then(([predictions, baseline]) => {
+      if (!controller.signal.aborted) setForecast({ play, snapNumber, predictions, baseline })
     })
 
     return () => controller.abort()
-  }, [state])
+  }, [play, snapNumber, loading])
 
+  const displayedPlay = forecast?.play ?? play
+  const { state } = displayedPlay
   return <FilmCalls down={state.down}
     context={{ game, possessionIsHome: state.posteam_is_home }}
-    predictions={predictions} baseline={baseline}
-    loading={!predictions && !error} error={error} />
+    predictions={forecast?.predictions ?? null} baseline={forecast?.baseline}
+    snapId={displayedPlay.play_id} loading={loading}
+    loadingMessage={forecast && `Showing snap ${forecast.snapNumber} while snap ${snapNumber} loads…`}
+    error={!loading && !forecast?.predictions ? 'Could not calculate win probabilities for this snap.' : null} />
 }
 
 function ReplayBoard({ game, plays, picker }: { game: PastGame; plays: PastPlay[]; picker: ReactNode }) {
@@ -138,7 +146,7 @@ function ReplayBoard({ game, plays, picker }: { game: PastGame; plays: PastPlay[
       <div className="film-content">
         <FilmStage game={game} state={state} clock={`${quarterLabel(play.quarter)} · ${play.clock}`}
           snapCount={`Snap ${String(index + 1).padStart(2, '0')}/${plays.length}`} />
-        <PlayPrediction key={play.play_id} state={state} game={game} />
+        <PlayPrediction play={play} snapNumber={index + 1} game={game} />
       </div>
     </article>
   )

@@ -105,7 +105,7 @@ function formatBaselineChange(probability: number, baseline: number) {
   return { value: `${sign}${Math.abs(change).toFixed(1)}`, isNegative: change < 0 }
 }
 
-export function FilmCalls({ down, context, predictions, baseline, loading, error, waitingMessage }: {
+export function FilmCalls({ down, context, predictions, baseline, loading, error, waitingMessage, loadingMessage, snapId }: {
   down?: number
   context: GameForecast
   predictions: PredictionMap | null
@@ -113,18 +113,20 @@ export function FilmCalls({ down, context, predictions, baseline, loading, error
   loading: boolean
   error: string | null
   waitingMessage?: string
+  loadingMessage?: string
+  snapId?: number
 }) {
-  const [selection, setSelection] = useState<PlayCall>()
+  const [selection, setSelection] = useState<{ call: PlayCall; snapId?: number }>()
   const headingId = useId()
   const calls = down === undefined || down === 4 ? playCalls : playCalls.slice(0, 2)
   const bestProbability = Math.max(...calls.map((call) => predictions?.[call] ?? -Infinity))
   const bestCall = calls.find((call) => predictions?.[call] === bestProbability)
-  const selectedCall = selection && calls.includes(selection) && predictions?.[selection] !== undefined
-    ? selection
-    : bestCall
+  const chosenCall = selection?.snapId === snapId ? selection?.call : undefined
+  const selectedCall = chosenCall && calls.includes(chosenCall) && predictions?.[chosenCall] !== undefined
+    ? chosenCall : bestCall
   const baselineStatus = baseline === null || error ? 'Baseline unavailable'
     : loading || predictions ? 'Calculating…' : 'Awaiting prediction'
-  const status = error ?? (loading ? 'Loading model estimates…'
+  const status = error ?? (loading ? loadingMessage ?? 'Loading model estimates…'
     : !predictions ? waitingMessage
     : typeof baseline === 'number' ? 'Changes from the baseline are shown in percentage points.' : '')
 
@@ -143,7 +145,7 @@ export function FilmCalls({ down, context, predictions, baseline, loading, error
               <button type="button" className="film-call" data-best={call === bestCall || undefined}
                 aria-pressed={call === selectedCall}
                 aria-disabled={probability === undefined} onClick={() => {
-                  if (probability !== undefined) setSelection(call)
+                  if (probability !== undefined) setSelection({ call, snapId })
                 }}>
                 <strong className="film-call__name">{playLabels[call]}</strong>
                 <span className="film-call__probability">{probability === undefined ? '—' : formatProbability(probability)}</span>
