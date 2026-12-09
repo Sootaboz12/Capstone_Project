@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FilmGamePicker, FilmGamePickerPopover, FilmGameRow } from './FilmGamePicker'
 import { FilmCalls, FilmScore, FilmStage } from './FilmForecast'
 import {
-  ballSpot, downDistance, isPredictionMap, offenseName, possessionTeams, quarterLabel, teamName, yardLineLabel,
+  ballSpot, downDistance, isPredictionMap, possessionTeams, quarterLabel, teamName, yardLineLabel,
   type GameState, type GameTeams, type PredictionMap,
 } from '../data/filmRoom'
 import { useBaseline } from '../libs/useBaseline'
@@ -58,7 +58,7 @@ function useReplayRequest<T>(url: string, attempt: number, enabled = true): Requ
   return result ?? { status: 'loading' }
 }
 
-function PlayPrediction({ state, offense }: { state: GameState; offense: string }) {
+function PlayPrediction({ state, game }: { state: GameState; game: GameTeams }) {
   const [predictions, setPredictions] = useState<PredictionMap | null>(null)
   const [error, setError] = useState<string | null>(null)
   const baseline = useBaseline(state)
@@ -82,8 +82,10 @@ function PlayPrediction({ state, offense }: { state: GameState; offense: string 
     return () => controller.abort()
   }, [state])
 
-  return <FilmCalls down={state.down} offense={offense} predictions={predictions}
-    baseline={baseline} loading={!predictions && !error} error={error} />
+  return <FilmCalls down={state.down}
+    context={{ game, possessionIsHome: state.posteam_is_home }}
+    predictions={predictions} baseline={baseline}
+    loading={!predictions && !error} error={error} />
 }
 
 function ReplayBoard({ game, plays, picker }: { game: PastGame; plays: PastPlay[]; picker: ReactNode }) {
@@ -136,7 +138,7 @@ function ReplayBoard({ game, plays, picker }: { game: PastGame; plays: PastPlay[
       <div className="film-content">
         <FilmStage game={game} state={state} clock={`${quarterLabel(play.quarter)} · ${play.clock}`}
           snapCount={`Snap ${String(index + 1).padStart(2, '0')}/${plays.length}`} />
-        <PlayPrediction key={play.play_id} state={state} offense={offenseName(game, state)} />
+        <PlayPrediction key={play.play_id} state={state} game={game} />
       </div>
     </article>
   )

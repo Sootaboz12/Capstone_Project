@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { FilmGamePicker, FilmGamePickerPopover, FilmGameRow } from '../components/FilmGamePicker'
 import { FilmCalls, FilmScore, FilmStage } from '../components/FilmForecast'
 import type { MoveFieldMarker } from '../components/fieldDrag'
-import { isPredictionMap, offenseName, teamName, type GameState, type GameTeams, type PredictionMap } from '../data/filmRoom'
+import { isPredictionMap, teamName, type GameState, type GameTeams, type PredictionMap } from '../data/filmRoom'
 import { supabase } from '../libs/supabase'
 import { useBaseline } from '../libs/useBaseline'
 import './LiveGamePredictions.css'
@@ -698,7 +698,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
             </section>
           )}
           {currentGameState && (
-            <FilmCalls down={currentGameState.down} offense={offenseName(liveTeams, currentGameState)}
+            <FilmCalls down={currentGameState.down} context={{ game: liveTeams, possessionIsHome: currentGameState.posteam_is_home }}
               predictions={currentSituation?.predictions ?? null} baseline={liveBaseline} loading={pendingSource === 'live'}
               error={livePredictionError}
               waitingMessage={liveReady ? 'Select Predict to calculate win probabilities.' : undefined} />
@@ -924,7 +924,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
         <FilmStage game={manualTeams} state={manualGameState}
           clock={`Q${manualInputs.quarter} · ${formatClock(manualInputs.secondsRemaining)}`}
           onMoveMarker={moveManualMarker} />
-        <FilmCalls down={manualInputs.down} offense={manualInputs.posteamIsHome ? 'Home team' : 'Away team'}
+        <FilmCalls down={manualInputs.down} context={{ offense: manualInputs.posteamIsHome ? 'Home team' : 'Away team' }}
           predictions={manualPredictions} baseline={manualBaseline} loading={pendingSource === 'manual'}
           error={manualPredictionError} waitingMessage="Select Predict to calculate win probabilities." />
       </div>

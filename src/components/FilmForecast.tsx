@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import FilmField from './FilmField'
 import type { MoveFieldMarker } from './fieldDrag'
 import {
@@ -8,12 +8,6 @@ import {
 
 function formatProbability(probability: number) {
   return `${(probability * 100).toFixed(1)}%`
-}
-
-function formatBaselineChange(probability: number, baseline: number) {
-  const change = Number(((probability - baseline) * 100).toFixed(1))
-  const sign = change < 0 ? '−' : change > 0 ? '+' : ''
-  return `${sign}${Math.abs(change).toFixed(1)} pp`
 }
 
 export function FilmStage({ game, state, clock, snapCount, onMoveMarker }: {
@@ -85,9 +79,56 @@ export function FilmScore({ game, awayScore, homeScore, offense }: {
   )
 }
 
-export function FilmCalls({ down, offense, predictions, baseline, loading, error, waitingMessage }: {
+interface GameForecast {
+  game: GameTeams
+  possessionIsHome: boolean
+}
+
+function FilmEvaluationBar({ game, possessionIsHome, baseline, baselinePending, headingId }: GameForecast & {
+  baseline: number | null | undefined
+  baselinePending: boolean
+  headingId: string
+}) {
+  const teamSides = [
+    { side: 'away', name: teamName(game.away_team), hasBall: !possessionIsHome },
+    { side: 'home', name: teamName(game.home_team), hasBall: possessionIsHome },
+  ].map((team) => ({
+    ...team,
+    probability: baseline == null ? null : team.hasBall ? baseline : 1 - baseline,
+  }))
+
+  return (
+    <header className="film-eval">
+      <h2 id={headingId} className="film-eval__caption">Pre-snap win probability</h2>
+      {teamSides.map(({ side, name, hasBall, probability }) => (
+        <div key={side} className={`film-eval__team film-eval__team--${side}`}>
+          <span className="sr-only">{name} ({side})</span>
+          {probability !== null && <strong>{formatProbability(probability)}</strong>}
+          {hasBall && <span className="film-eval__possession">Has ball</span>}
+        </div>
+      ))}
+      {baseline == null && <p className="film-eval__unavailable" role="status">
+        {baselinePending ? 'Loading pre-snap baseline…' : 'Baseline unavailable'}
+      </p>}
+      <div className="film-eval__track" aria-hidden="true">
+        {teamSides.map(({ side, probability }) => probability !== null && probability > 0 && (
+          <span key={side} className={`film-eval__segment--${side}`} style={{ flexGrow: probability }} />
+        ))}
+      </div>
+      {baseline != null && <span className="film-eval__midpoint" aria-hidden="true">50%</span>}
+    </header>
+  )
+}
+
+function formatBaselineChange(probability: number, baseline: number) {
+  const change = Number(((probability - baseline) * 100).toFixed(1))
+  const sign = change < 0 ? '−' : change > 0 ? '+' : ''
+  return `${sign}${Math.abs(change).toFixed(1)} pp`
+}
+
+export function FilmCalls({ down, context, predictions, baseline, loading, error, waitingMessage }: {
   down?: number
-  offense: string
+  context: GameForecast | { offense: string }
   predictions: PredictionMap | null
   baseline: number | null | undefined
   loading: boolean
@@ -95,22 +136,32 @@ export function FilmCalls({ down, offense, predictions, baseline, loading, error
   waitingMessage?: string
 }) {
   const [selection, setSelection] = useState<PlayCall>('pass')
+  const headingId = useId()
+  const matchup = 'game' in context
+  const baselinePending = baseline === undefined && Boolean(predictions)
   const calls = down === undefined || down === 4 ? playCalls : playCalls.slice(0, 2)
   const status = error ?? (loading ? 'Loading model estimates…' : !predictions ? waitingMessage : '')
 
   return (
-    <section className="film-compare" aria-labelledby="film-win-probability">
-      <header>
-        <h2 id="film-win-probability" className="film-kicker">{offense} win probability</h2>
-        <p className="film-compare__baseline" role="status">
-          {typeof baseline === 'number' ? `Pre-snap baseline ${formatProbability(baseline)}`
-            : baseline === null ? 'Pre-snap baseline unavailable'
-            : predictions ? 'Loading pre-snap baseline…' : ''}
-        </p>
-      </header>
+    <section className="film-compare" aria-labelledby={headingId}>
+      {matchup ? (
+        <FilmEvaluationBar {...context} baseline={baseline} baselinePending={baselinePending} headingId={headingId} />
+      ) : (
+        <header className="film-compare__heading">
+          <h2 id={headingId} className="film-kicker">{context.offense} win probability</h2>
+          <p className="film-compare__baseline" role="status">
+            {typeof baseline === 'number' ? `Pre-snap baseline ${formatProbability(baseline)}`
+              : baseline === null ? 'Pre-snap baseline unavailable'
+              : baselinePending ? 'Loading pre-snap baseline…' : ''}
+          </p>
+        </header>
+      )}
       <ul className="film-calls" aria-label="Compare play calls">
         {calls.map((call) => {
           const probability = predictions?.[call]
+          const change = probability !== undefined && typeof baseline === 'number'
+            ? formatBaselineChange(probability, baseline)
+            : null
 
           return (
             <li key={call}>
@@ -120,18 +171,17 @@ export function FilmCalls({ down, offense, predictions, baseline, loading, error
                 }}>
                 <strong className="film-call__name">{playLabels[call]}</strong>
                 <span className="film-call__probability">{probability === undefined ? '—' : formatProbability(probability)}</span>
-                {probability !== undefined && typeof baseline === 'number' && (
-                  <span className="film-call__change">{formatBaselineChange(probability, baseline)}</span>
-                )}
+                {(matchup || change !== null) && <span className="film-call__change">{change ?? '—'}</span>}
               </button>
             </li>
           )
         })}
       </ul>
-      <p className="film-compare__note">
-        {predictions && typeof baseline === 'number' ? 'Changes from the baseline are shown in percentage points.'
-          : down !== undefined && down !== 4 ? 'Run and pass estimates are shown on downs 1–3.' : ''}
-      </p>
+      {predictions && typeof baseline === 'number' ? (
+        <p className="film-compare__note">Changes from the baseline are shown in percentage points.</p>
+      ) : !matchup && <p className="film-compare__note">
+        {down !== undefined && down !== 4 ? 'Run and pass estimates are shown on downs 1–3.' : ''}
+      </p>}
       <p className="film-compare__status" role={error ? 'alert' : 'status'}>{status}</p>
     </section>
   )
