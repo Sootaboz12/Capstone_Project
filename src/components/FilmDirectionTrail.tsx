@@ -8,22 +8,18 @@ function subscribeToMotionPreference(onChange: () => void) {
   return () => media.removeEventListener('change', onChange)
 }
 
-const trails = {
-  replay: { spacing: 11.3, opacity: [.65, .52, .39, .29, .19, .105] },
-  live: { spacing: 12.5, opacity: [.65, .55, .455, .36, .28, .21, .15, .115] },
-}
+const spacing = 11.3
+const opacityBySlot = [.65, .52, .39, .29, .19, .105]
 
 // The Figma outline in field coordinates: downfield yards and SVG depth.
 const outline = [[2, 82], [10, 132], [2, 190], [0, 180], [6.8, 132], [0, 90]] as const
 
-export default function FilmDirectionTrail({ mode, ballYard, xAt }: {
-  mode: keyof typeof trails
+export default function FilmDirectionTrail({ ballYard, xAt }: {
   ballYard: number
   xAt: (yard: number, y: number) => number
 }) {
   const gradientId = useId()
   const animate = useSyncExternalStore(subscribeToMotionPreference, () => window.matchMedia(motionPreference).matches, () => false)
-  const { spacing, opacity } = trails[mode]
   const remaining = Math.max(0, 100 - ballYard)
 
   function pathAt(distance: number) {
@@ -34,9 +30,9 @@ export default function FilmDirectionTrail({ mode, ballYard, xAt }: {
 
   function opacityAt(distance: number) {
     const slot = distance / spacing
-    const index = Math.min(Math.floor(slot), opacity.length - 1)
-    const current = opacity[index]
-    const next = opacity[index + 1] ?? current
+    const index = Math.min(Math.floor(slot), opacityBySlot.length - 1)
+    const current = opacityBySlot[index]
+    const next = opacityBySlot[index + 1] ?? current
     const brightness = current + (next - current) * (slot - index)
     const fadeIn = Math.min(1, slot / .15)
     const fadeOut = Math.max(0, Math.min(1, (remaining - distance) / (spacing * .55)))

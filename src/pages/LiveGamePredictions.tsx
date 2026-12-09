@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { FilmGamePicker, FilmGamePickerPopover, FilmGameRow } from '../components/FilmGamePicker'
 import { FilmCalls, FilmScore, FilmStage } from '../components/FilmForecast'
 import type { MoveFieldMarker } from '../components/fieldDrag'
-import { isPredictionMap, teamName, type GameState, type GameTeams, type PredictionMap } from '../data/filmRoom'
+import { isPredictionMap, quarterLabel, teamName, type GameState, type GameTeams, type PredictionMap } from '../data/filmRoom'
 import { supabase } from '../libs/supabase'
 import { useBaseline } from '../libs/useBaseline'
 import './LiveGamePredictions.css'
@@ -201,9 +201,7 @@ function formatClock(seconds: number): string {
 }
 
 function formatPeriod(period: number | null): string {
-  if (period === null) return ''
-  if (period > 4) return period === 5 ? 'OT' : `${period - 4}OT`
-  return `Q${period}`
+  return period ? quarterLabel(period) : ''
 }
 
 function formatBallPosition(yardsFromOwnGoal: number): string {
@@ -929,7 +927,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
         <FilmStage game={manualTeams} state={manualGameState}
           clock={`Q${manualInputs.quarter} · ${formatClock(manualInputs.secondsRemaining)}`}
           onMoveMarker={moveManualMarker} />
-        <FilmCalls down={manualInputs.down} context={{ offense: manualInputs.posteamIsHome ? 'Home team' : 'Away team' }}
+        <FilmCalls down={manualInputs.down} context={{ game: manualTeams, possessionIsHome: manualGameState.posteam_is_home }}
           predictions={manualPredictions} baseline={manualBaseline} loading={pendingSource === 'manual'}
           error={manualPredictionError} waitingMessage="Select Predict to calculate win probabilities." />
       </div>

@@ -6,7 +6,6 @@ import { fieldDragHandlers, type MoveFieldMarker } from './fieldDrag'
 interface FieldProps {
   game: GameTeams
   state: FieldState
-  mode: 'replay' | 'live'
   onMoveMarker?: MoveFieldMarker
 }
 
@@ -52,7 +51,7 @@ function FieldHandles({ spot, target, top, bottom, xAt, yardAt, onMoveMarker }: 
   )
 }
 
-export default function FilmField({ game, state, mode, onMoveMarker }: FieldProps) {
+export default function FilmField({ game, state, onMoveMarker }: FieldProps) {
   const patternId = useId()
   const trailClipId = useId()
   const attacksLeft = state.posteam_is_home
@@ -71,12 +70,13 @@ export default function FilmField({ game, state, mode, onMoveMarker }: FieldProp
   const region = `${point(spot, 50)},50 ${point(target, 50)},50 ${point(target, 248)},248 ${point(spot, 248)},248`
   const ballX = point(spot, 50)
   const targetX = point(target, 50)
+  const goalX = point(100, 50)
   const badgeX = Math.min(896, Math.max(106, point((spot + target) / 2, 146)))
   const targetText = target === 100 ? 'GOAL LINE' : `FIRST DOWN / ${targetLabel}`
   const yardLabels = yards.filter((yard) => yard > 0 && yard < 100 && yard % 10 === 0)
   const direction = attacksLeft ? -1 : 1
-  const showGoalLine = mode === 'live' && target !== 100
-  const labelY = showGoalLine && Math.abs(point(100, 50) - targetX) < 265 ? 39 : 24
+  const showGoalLine = target !== 100
+  const labelY = showGoalLine && Math.abs(goalX - targetX) < 150 ? 39 : 24
 
   return (
     <figure className="film-field">
@@ -101,10 +101,10 @@ export default function FilmField({ game, state, mode, onMoveMarker }: FieldProp
         <polygon className="film-field__gain" points={region} />
         <polygon points={region} fill={`url(#${patternId})`} />
         <g clipPath={`url(#${trailClipId})`}>
-          <FilmDirectionTrail mode={mode} ballYard={spot} xAt={point} />
+          <FilmDirectionTrail ballYard={spot} xAt={point} />
         </g>
         {showGoalLine && <path className="film-field__goal-line"
-          d={`M ${point(100, 50)} 40 V 50 L ${point(100, 248)} 248`} />}
+          d={`M ${goalX} 40 V 50 L ${point(100, 248)} 248`} />}
         <path className="film-field__ball-line" d={`M ${ballX} 40 L ${ballX} 50 L ${point(spot, 248)} 248 V 273`} />
         <path className="film-field__gain-line" d={`M ${targetX} 40 L ${targetX} 50 L ${point(target, 248)} 248 V 273`} />
         <text className="film-field__label" x={ballX - direction * 7} y="24" textAnchor={attacksLeft ? 'start' : 'end'}>BALL / {ballLabel}</text>
@@ -112,7 +112,7 @@ export default function FilmField({ game, state, mode, onMoveMarker }: FieldProp
           y={labelY} textAnchor={attacksLeft ? 'end' : 'start'}
         >{targetText}</text>
         {showGoalLine && <text className="film-field__label film-field__goal-label"
-          x={point(100, 50)} y="24" textAnchor="middle">{attacksLeft ? 'LEFT' : 'RIGHT'} GOAL LINE</text>}
+          x={goalX + direction * 9} y="24" textAnchor={attacksLeft ? 'end' : 'start'}>GOAL LINE</text>}
         <g className="film-field__distance-badge">
           <text className="film-field__distance" x={badgeX} y="163" textAnchor="middle">{distance}</text>
           <text className="film-field__label" x={badgeX} y="177" textAnchor="middle">YARDS TO GO</text>
