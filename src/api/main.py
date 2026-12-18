@@ -16,6 +16,7 @@ from nflreadpy.config import get_config, update_config
 from nflreadpy.utils_date import get_current_season
 from pydantic import BaseModel, Field, ValidationError, computed_field
 from sqlalchemy import text
+from tempfile import TemporaryDirectory
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -376,16 +377,69 @@ def get_past_games(season: Annotated[int, Query(ge=1999)]) -> list[PastGame]:
     )
     return [PastGame.model_validate(row) for row in completed.iter_rows(named=True)]
 
+REPLAY_COLUMNS = [
+    "game_id",
+    "play_id",
+    "qtr",
+    "time",
+    "posteam",
+    "home_team",
+    "posteam_score",
+    "defteam_score",
+    "spread_line",
+    "play_type",
+    "down",
+    "game_seconds_remaining",
+    "ydstogo",
+    "yardline_100",
+    "score_differential",
+    "posteam_timeouts_remaining",
+    "defteam_timeouts_remaining",
+]
 
-def load_replay_pbp(season: int, *, allow_missing: bool = False) -> pl.DataFrame | None:
+def load_replay_pbp(
+    season: int,
+    *,
+    allow_missing: bool = False
+) -> pl.DataFrame | None:
+
+    url = (
+        "https://github.com/nflverse/nflverse-data/"
+        f"releases/download/pbp/play_by_play_{season}.parquet"
+    )
+
     try:
-        return nfl.load_pbp(season)
-    except (ConnectionError, ValueError) as exc:
-        # nflreadpy wraps the release server's HTTP error in a ConnectionError.
-        response = getattr(exc.__cause__, "response", None)
-        if allow_missing and getattr(response, "status_code", None) == 404:
-            return None
-        raise HTTPException(status_code=502, detail="Could not load NFL play-by-play data.") from exc
+        with TemporaryDirectory() as directory:
+
+            file_path = Path(directory) / f"pbp_{season}.parquet"
+
+            with httpx.stream(
+                "GET",
+                url,
+                follow_redirects=True,
+                timeout=60
+            ) as response:
+
+                if allow_missing and response.status_code == 404:
+                    return None
+
+                response.raise_for_status()
+
+                with file_path.open("wb") as file:
+                    for chunk in response.iter_bytes():
+                        file.write(chunk)
+
+            return pl.read_parquet(
+                file_path,
+                columns=REPLAY_COLUMNS,
+                low_memory=True
+            )
+
+    except (httpx.HTTPError, OSError, pl.exceptions.PolarsError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not load NFL play-by-play data."
+        ) from exc
 
 
 def replay_rows(pbp: pl.DataFrame) -> pl.DataFrame:
