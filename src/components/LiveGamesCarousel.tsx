@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import TeamCrest from './Teamcrest'
 import { teams, type Team } from '../data/teams'
+import { apiFetch } from '../libs/api'
+
 
 interface LiveTeam {
   abbreviation: string
@@ -60,7 +62,7 @@ function LiveGamesCarousel() {
 
     async function loadLiveGames() {
       try {
-        const response = await fetch('/live_games', { signal: controller.signal })
+        const response = await apiFetch('/live_games', { signal: controller.signal })
         if (!response.ok) {
           throw new Error(`Live games request failed (HTTP ${response.status}).`)
         }

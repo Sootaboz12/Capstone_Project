@@ -6,6 +6,8 @@ import { isPredictionMap, quarterLabel, teamName, type GameState, type GameTeams
 import { supabase } from '../libs/supabase'
 import { useBaseline } from '../libs/useBaseline'
 import './LiveGamePredictions.css'
+import { apiFetch } from '../libs/api'
+
 
 interface LiveGameTeam {
   abbreviation: string
@@ -270,7 +272,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
       requestPending = true
 
       try {
-        const response = await fetch('/live_games?include_all=true', {
+        const response = await apiFetch('/live_games?include_all=true', {
           signal: controller.signal,
         })
         const payload = await readJsonResponse(response)
@@ -321,7 +323,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
       const revision = liveSituationRevision.current
 
       try {
-        const response = await fetch(
+        const response = await apiFetch(
           `/games/${encodeURIComponent(selectedEventId)}/state`,
           { signal: controller.signal },
         )
@@ -382,7 +384,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
         headers.set('Authorization', `Bearer ${session.access_token}`)
       }
 
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         ...init,
         headers,
     })

@@ -1,3 +1,5 @@
+import { apiFetch } from "./api"
+
 export interface MatchupTeamStats {
   team: string
   games: number
@@ -48,7 +50,7 @@ export async function getMatchupPrediction(
     season: String(season),
     home_team: homeTeam,
   })
-  const response = await fetch(`/predict/matchup?${query}`)
+  const response = await apiFetch(`/predict/matchup?${query}`)
   if (!response.ok) {
     let message = `Prediction request failed (${response.status}).`
     try {

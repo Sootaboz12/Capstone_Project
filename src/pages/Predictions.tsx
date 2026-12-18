@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { exportPredictions } from '../libs/exportPredictions'
 import '../app/predictions.css'
+import { apiFetch } from '../libs/api'
 
 
 export type Prediction = {
@@ -151,7 +152,7 @@ export default function Predictions() {
             setError('')
 
             try {
-                const response = await fetch('/api/predictions', {
+                const response = await apiFetch('/api/predictions', {
                     method: 'GET',
                     headers: {
                         Authorization: `Bearer ${accessToken}`
@@ -231,7 +232,7 @@ export default function Predictions() {
         setDeleteError('')
 
         try {
-            const response = await fetch(
+            const response = await apiFetch(
                 `/api/predictions/${predictionId}`,
                 {
                     method: 'DELETE',
@@ -280,7 +281,7 @@ export default function Predictions() {
         setDeleteError('')
 
         try {
-            const response = await fetch('/api/predictions', {
+            const response = await apiFetch('/api/predictions', {
                 method: 'DELETE',
                 headers: {
                     Authorization: `Bearer ${accessToken}`

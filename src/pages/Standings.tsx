@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import TeamCrest from '../components/Teamcrest'
 import { teams, type Team } from '../data/teams'
+import { apiFetch } from '../libs/api'
 
 type ConferenceFilter = 'All' | 'AFC' | 'NFC'
 
@@ -76,7 +77,7 @@ function Standings() {
 
     async function loadStandings() {
       try {
-        const response = await fetch('/standings', { signal: controller.signal })
+        const response = await apiFetch('/standings', { signal: controller.signal })
         if (!response.ok) {
           throw new Error(`Standings request failed (HTTP ${response.status}).`)
         }

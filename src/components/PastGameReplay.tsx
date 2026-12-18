@@ -8,6 +8,8 @@ import {
 import { fetchBaseline } from '../libs/useBaseline'
 import snapDot from '../app/assets/film-room/snap-dot.svg'
 import snapDotViewing from '../app/assets/film-room/snap-dot-viewing.svg'
+import { apiFetch } from '../libs/api'
+
 
 interface PastGame extends GameTeams {
   game_id: string
@@ -34,8 +36,8 @@ interface AvailableReplay {
 type Request<T> = { status: 'loading' } | { status: 'error' } | { status: 'success'; data: T }
 
 async function fetchJson<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, init)
-  if (!response.ok) throw new Error(`Request failed (${response.status})`)
+    const response = await apiFetch(url, init)
+    if (!response.ok) throw new Error(`Request failed (${response.status})`)
   return response.json()
 }
 

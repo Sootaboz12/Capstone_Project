@@ -35,9 +35,20 @@ from api.auth import get_optional_user
 from api.save_prediction import save_prediction
 from api.get_predictions import get_predictions
 from api.delete_predictions import delete_prediction, clear_predictions
-
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://nextplaynfl.onrender.com",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
+)
 
 # A full season of play-by-play data is too large to retain for every season visited.
 if "cache_mode" not in get_config().model_fields_set:
