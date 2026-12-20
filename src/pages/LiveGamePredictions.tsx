@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import FilmGameStatus from '../components/FilmGameStatus'
 import { FilmGamePicker, FilmGamePickerPopover, FilmGameRow } from '../components/FilmGamePicker'
 import { FilmCalls, FilmScore, FilmStage } from '../components/FilmForecast'
 import type { MoveFieldMarker } from '../components/fieldDrag'
@@ -233,6 +234,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
   const [gamesError, setGamesError] = useState<string | null>(null)
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [liveSituation, setLiveSituation] = useState<LiveSituation | null>(null)
+  const [stateRefresh, setStateRefresh] = useState(0)
   const [stateError, setStateError] = useState<string | null>(null)
   const [stateErrorGameId, setStateErrorGameId] = useState('')
   const [manualPredictions, setManualPredictions] = useState<PredictionMap | null>(null)
@@ -253,7 +255,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
   const manualGameState = getManualGameState(manualInputs)
   const liveBaseline = useBaseline(currentSituation?.predictions ? currentGameState : null)
   const manualBaseline = useBaseline(manualPredictions ? manualGameState : null)
-  const currentStateError = stateErrorGameId === selectedEventId ? stateError : null
+  const currentStateError = selectedGameState === 'in' && stateErrorGameId === selectedEventId ? stateError : null
   const stateLoading = Boolean(
     selectedGameState === 'in' && !currentGameState && !currentStateError,
   )
@@ -358,7 +360,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
       controller.abort()
       if (timer !== undefined) window.clearInterval(timer)
     }
-  }, [autoRefresh, mode, selectedEventId, selectedGameState])
+  }, [autoRefresh, mode, selectedEventId, selectedGameState, stateRefresh])
 
   if (mode === 'past') return null
 
@@ -517,16 +519,13 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     setScoreboardRefresh((value) => value + 1)
   }
 
+  function retryGameState() {
+    setStateError(null)
+    setStateRefresh((value) => value + 1)
+  }
+
   function renderLiveGameChoices(dismiss?: () => void) {
     if (gamesLoading && !liveGames.length) return <p role="status">Loading today&apos;s scoreboard…</p>
-    if (gamesError && !liveGames.length) {
-      return (
-        <div className="film-library__actions">
-          <p role="alert">{gamesError}</p>
-          <button type="button" className="film-control" onClick={refreshGames}>Retry</button>
-        </div>
-      )
-    }
     if (!liveGames.length) return <p role="status">No games live right now</p>
 
     return (
@@ -549,15 +548,21 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
   }
 
   if (mode === 'live' && (!selectedGame || !liveTeams)) {
-    if (!gamesLoading && !gamesError && !liveGames.length) {
-      return <p className="film-picker film-picker--standalone film-picker--empty" role="status">No games live right now</p>
+    if (!liveGames.length) {
+      if (gamesError) {
+        return <FilmGameStatus label="Live" title="Scoreboard unavailable"
+          message="We couldn’t load the live scoreboard. Try again in a moment."
+          error onRetry={refreshGames} />
+      }
+      return <FilmGameStatus label="Live" title={gamesLoading ? 'Loading scoreboard…' : 'No games live right now'}
+        message={gamesLoading ? 'Checking for games in progress.' : 'Live predictions are available while a game is in progress.'} />
     }
 
     return (
       <FilmGamePicker title="Choose a live game">
-        {gamesError && liveGames.length > 0 && (
+        {gamesError && (
           <div className="film-library__actions">
-            <p role="alert">{gamesError}</p>
+            <p role="alert">Scores may be out of date.</p>
             <button type="button" className="film-control" onClick={refreshGames}>Retry</button>
           </div>
         )}
@@ -571,7 +576,9 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
       ? 'This game has not started. Live situation and predictions will be available at kickoff.'
       : selectedGame.state === 'post'
         ? 'This game is final. Live predictions are no longer available.'
-        : stateLoading ? 'Loading live situation…' : currentStateError ?? 'Waiting for a valid live possession.'
+        : stateLoading ? 'Loading live situation…' : currentStateError
+          ? 'We couldn’t load the current game situation. Try again or choose another game.'
+          : 'Waiting for a valid live possession.'
 
     return (
       <article className="film-replay film-replay--live">
@@ -580,7 +587,13 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
           <h2 id="live-game-heading" className="sr-only">{teamName(liveTeams.away_team)} vs. {teamName(liveTeams.home_team)}</h2>
           <FilmScore game={liveTeams} awayScore={selectedGame.away_score} homeScore={selectedGame.home_score}
             offense={possessionTeam?.abbreviation} />
-          {gamesError && <p className="live-predictions__error" role="alert">{gamesError}</p>}
+          {gamesError && <p className="live-predictions__error" role="alert">Scores may be out of date.</p>}
+          {currentGameState && currentStateError && (
+            <div className="film-library__actions">
+              <p className="live-predictions__error" role="alert">Showing the last available game situation.</p>
+              <button type="button" className="film-control" onClick={retryGameState}>Retry</button>
+            </div>
+          )}
           <FilmGamePickerPopover title="Choose a live game" open={choosingGame} setOpen={setChoosingGame}
             disabled={pendingSource === 'live'}>
             {renderLiveGameChoices}
@@ -613,10 +626,9 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
             <FilmStage game={liveTeams} state={currentGameState}
               clock={[formatPeriod(selectedGame.period), selectedGame.clock].filter(Boolean).join(' · ') || 'Clock unavailable'} />
           ) : (
-            <section className="film-library film-library--status">
-              <h1>{selectedGame.name}</h1>
-              <p role={currentStateError ? 'alert' : 'status'}>{gameStatus}</p>
-            </section>
+            <FilmGameStatus label={currentStateError ? 'Live updates unavailable' : 'Live game'}
+              title={selectedGame.name} message={gameStatus} error={Boolean(currentStateError)}
+              onRetry={currentStateError ? retryGameState : undefined} />
           )}
           {currentGameState && (
             <FilmCalls down={currentGameState.down} context={{ game: liveTeams, possessionIsHome: currentGameState.posteam_is_home }}

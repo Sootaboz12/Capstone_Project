@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import FilmGameStatus from './FilmGameStatus'
 import { FilmGamePicker, FilmGamePickerPopover, FilmGameRow } from './FilmGamePicker'
 import { FilmCalls, FilmScore, FilmStage } from './FilmForecast'
 import {
@@ -157,23 +158,23 @@ function GameReplay({ game, initialPlays, picker }: {
   picker: ReactNode
 }) {
   const [attempt, setAttempt] = useState(0)
-  const result = useReplayRequest<PastPlay[]>(`/past_games/${encodeURIComponent(game.game_id)}/plays`, attempt, !initialPlays)
-  const plays = initialPlays ?? (result.status === 'success' ? result.data : undefined)
+  const result = useReplayRequest<PastPlay[]>(`/past_games/${encodeURIComponent(game.game_id)}/plays`, attempt, !initialPlays?.length)
+  const plays = initialPlays?.length ? initialPlays : (result.status === 'success' ? result.data : undefined)
   if (plays?.length) {
     return <ReplayBoard game={game} plays={plays} picker={picker} />
   }
 
+  const loading = result.status === 'loading'
+  const failed = result.status === 'error'
   return (
-    <section className="film-library film-library--status">
-      <h1>{teamName(game.away_team)} vs. {teamName(game.home_team)}</h1>
-      {result.status === 'loading' && <p role="status">Loading recorded snaps…</p>}
-      {result.status === 'error' && <p role="alert">Could not load recorded snaps for this game.</p>}
-      {result.status === 'success' && <p role="status">Play-by-play data is unavailable for this game. Recent games may still be processing.</p>}
-      <div className="film-library__actions">
-        {result.status === 'error' && <button type="button" className="film-desk__browse" onClick={() => setAttempt(attempt + 1)}>Retry</button>}
-        {picker}
-      </div>
-    </section>
+    <FilmGameStatus label={loading ? 'Game replay' : 'Replay unavailable'}
+      title={`${teamName(game.away_team)} vs. ${teamName(game.home_team)}`}
+      message={loading ? 'Loading recorded snaps…' : failed
+        ? 'We couldn’t load the recorded snaps. Try again or choose another game.'
+        : 'No play-by-play data is available yet. Recent games can take a while to process.'}
+      error={failed} onRetry={loading ? undefined : () => setAttempt(attempt + 1)}>
+      {picker}
+    </FilmGameStatus>
   )
 }
 
@@ -288,13 +289,11 @@ export default function PastGameReplay({ active }: { active: boolean }) {
       )}
       {!game && !showPicker && latest.status === 'loading' && <p role="status">Finding the latest replay with recorded snaps…</p>}
       {!game && !showPicker && latest.status === 'error' && (
-        <section className="film-library film-library--status">
-          <p role="alert">Could not find the latest available replay.</p>
-          <div className="film-library__actions">
-            <button type="button" className="film-control" onClick={() => setLatestAttempt((value) => value + 1)}>Retry</button>
-            <button type="button" className="film-control" onClick={() => setBrowsing(true)}>Browse games</button>
-          </div>
-        </section>
+        <FilmGameStatus label="Past games" title="Latest replay unavailable"
+          message="We couldn’t load the latest replay. Try again or browse past games."
+          error onRetry={() => setLatestAttempt((value) => value + 1)}>
+          <button type="button" className="film-control" onClick={() => setBrowsing(true)}>Browse games</button>
+        </FilmGameStatus>
       )}
       {!game && showPicker && (
         <FilmGamePicker title="Choose a past game">{renderGameChoices()}</FilmGamePicker>
