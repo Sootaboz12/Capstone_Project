@@ -5,13 +5,12 @@ import { teamLogos, type Team } from '../data/teams'
 interface TeamCrestProps {
   team: Team
   size?: 'sm' | 'md' | 'lg'
-  logoUrl?: string
 }
 
-function TeamCrest({ team, size = 'md', logoUrl }: TeamCrestProps) {
+function TeamCrest({ team, size = 'md' }: TeamCrestProps) {
   const [imgFailed, setImgFailed] = useState(false)
-  const resolvedLogoUrl = teamLogos[team.id] ?? logoUrl
-  const showImage = Boolean(resolvedLogoUrl) && !imgFailed
+  const logoUrl = teamLogos[team.id]
+  const showImage = Boolean(logoUrl) && !imgFailed
 
   return (
     <div
@@ -25,7 +24,7 @@ function TeamCrest({ team, size = 'md', logoUrl }: TeamCrestProps) {
     >
       {showImage ? (
         <img
-          src={resolvedLogoUrl}
+          src={logoUrl}
           alt={`${team.city} ${team.name} logo`}
           className="crest__image"
           loading="lazy"

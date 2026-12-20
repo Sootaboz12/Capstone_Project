@@ -1,7 +1,6 @@
 import { Navigate, Routes, Route, useMatch } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
-import Landing from '../pages/Landing'
 import MatchupPredictor from '../pages/Matchuppredictor'
 import About from '../pages/About'
 import Standings from '../pages/Standings'
@@ -42,7 +41,6 @@ function App() {
               <Route path="live-predictions" element={null} />
               <Route path="manual-input" element={null} />
             </Route>
-            <Route path="/edition" element={<Landing />} />
             <Route path="/predictor" element={<MatchupPredictor />} />
             <Route path="/standings" element={<Standings />} />
             <Route path="/about" element={<About />} />
