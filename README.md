@@ -137,11 +137,13 @@ configured database.
 ## Notebooks
 
 Run these commands from the repo root after completing the development setup.
-Replace `path/to/notebook.ipynb` with your notebook's path. Conversion and sync
-do not execute code.
+Replace `path/to/notebook.ipynb` with your notebook's path.
 
 > [!WARNING]
-> Running the model uses substantial resources.
+> Training models and loading historical play-by-play data can consume substantial
+> memory, CPU time, and network bandwidth. The app uses pretrained models, so
+> you can make predictions without retraining. Converting or syncing notebooks
+> does not execute notebook code.
 
 ### Convert to Python
 
