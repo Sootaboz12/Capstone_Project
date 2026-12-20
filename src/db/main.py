@@ -25,7 +25,12 @@ def create_predictions_table():
                 user_id UUID NOT NULL REFERENCES auth.users(id),
                 game_state JSONB NOT NULL,
                 play_predictions JSONB NOT NULL,
+                prediction_type TEXT NOT NULL,
+                home_team TEXT,
+                away_team TEXT,
+                game_id TEXT,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                
                 );
             """)
         )
