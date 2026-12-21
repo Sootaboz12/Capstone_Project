@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { isRecoverySession, supabase } from '../lib/supabase'
 import { AuthContext } from '../lib/useAuth'
 
 export default function AuthProvider({
@@ -14,8 +14,9 @@ export default function AuthProvider({
 
     useEffect(() => {
         const { data: { subscription } } =
-            supabase.auth.onAuthStateChange((_event, session) => {
-                setSession(session)
+            supabase.auth.onAuthStateChange((event, session) => {
+                const isRecovery = event === 'PASSWORD_RECOVERY' || isRecoverySession(session)
+                setSession(isRecovery ? null : session)
                 setLoading(false)
             })
 

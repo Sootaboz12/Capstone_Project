@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { recoveryUserId, setRecoveryUserId, supabase } from '../lib/supabase'
 
 export default function Login() {
     const [email, setEmail] = useState('')
@@ -17,6 +17,11 @@ export default function Login() {
         setLoading(true)
 
         try {
+            if (recoveryUserId) {
+                await supabase.auth.signOut({ scope: 'local' })
+                setRecoveryUserId(null)
+            }
+
             const { error } = await supabase.auth.signInWithPassword({
                 email,
                 password

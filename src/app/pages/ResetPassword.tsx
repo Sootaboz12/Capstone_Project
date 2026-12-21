@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AccountConfirmation } from '../components/AccountLayout'
-import { supabase, recoveryUserId } from '../lib/supabase'
+import { isRecoverySession, recoveryUserId, setRecoveryUserId, supabase } from '../lib/supabase'
 
 export default function ResetPassword() {
     
@@ -15,18 +15,52 @@ export default function ResetPassword() {
     const [checking, setChecking] = useState(true)
 
     useEffect(() => {
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+        const searchParams = new URLSearchParams(window.location.search)
+        const hasErrorParam = hashParams.has('error') || searchParams.has('error')
+        const expectingRecovery = !hasErrorParam && (
+            hashParams.get('type') === 'recovery' ||
+            searchParams.has('code')
+        )
+        let fallbackTimer: number | undefined
+
         const { data: { subscription } } =
             supabase.auth.onAuthStateChange((event, session) => {
-                setReady(
-                    !!session && (
+                if (event === 'PASSWORD_RECOVERY' && session) {
+                    setRecoveryUserId(session.user.id)
+                }
+
+                const validRecovery = Boolean(
+                    session && (
                         event === 'PASSWORD_RECOVERY' ||
-                        session.user.id === recoveryUserId
+                        isRecoverySession(session)
                     )
                 )
+
+                if (validRecovery) {
+                    if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer)
+                    setReady(true)
+                    setChecking(false)
+                    return
+                }
+
+                if (event === 'INITIAL_SESSION' && !session && expectingRecovery) {
+                    fallbackTimer = window.setTimeout(() => {
+                        setReady(false)
+                        setChecking(false)
+                    }, 4000)
+                    return
+                }
+
+                if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer)
+                setReady(false)
                 setChecking(false)
             })
 
-        return () => subscription.unsubscribe()
+        return () => {
+            if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer)
+            subscription.unsubscribe()
+        }
     }, [])
 
     async function handleResetPassword(e: SubmitEvent<HTMLFormElement>) {
@@ -53,6 +87,14 @@ export default function ResetPassword() {
             if (error) {
                 setError(error.message)
                 return
+            }
+
+            try {
+                await supabase.auth.signOut({ scope: 'local' })
+            } catch {
+                // Password update already succeeded; ignore local sign-out failure.
+            } finally {
+                setRecoveryUserId(null)
             }
 
             setUpdated(true)
