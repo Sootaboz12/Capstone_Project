@@ -241,6 +241,10 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
   const [manualInputs, setManualInputs] = useState<ManualInputs>(DEFAULT_MANUAL_INPUTS)
   const [selectedPreset, setSelectedPreset] = useState('')
   const [pendingSource, setPendingSource] = useState<PredictionSource>()
+  const [predictionError, setPredictionError] = useState<{
+    source: PredictionSource
+    message: string
+  } | null>(null)
   const [prevMode, setPrevMode] = useState(mode)
   const predictionLoading = pendingSource !== undefined
   const predictionInFlight = useRef(false)
@@ -392,6 +396,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     const revision = liveSituationRevision.current
     predictionInFlight.current = true
     setPendingSource(source)
+    setPredictionError((current) => (current?.source === source ? null : current))
 
     try {
       const { data: { session }, error } = await supabase.auth.getSession()
@@ -435,6 +440,10 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
       }
     } catch {
       // Keep the current forecast available when a prediction request fails.
+      setPredictionError({
+        source,
+        message: 'Could not load predictions. Please try again.',
+      })
     } finally {
       predictionInFlight.current = false
       setPendingSource(undefined)
@@ -476,6 +485,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     })
     setSelectedPreset('')
     setManualPredictions(null)
+    setPredictionError((current) => (current?.source === 'manual' ? null : current))
   }
 
   const moveManualMarker: MoveFieldMarker = (marker, yard) => {
@@ -495,6 +505,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     setLiveSituation(null)
     setStateError(null)
     setStateErrorGameId('')
+    setPredictionError((current) => (current?.source === 'live' ? null : current))
   }
 
   function selectPreset(presetId: string) {
@@ -503,12 +514,14 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     if (!preset) return
     setManualInputs(preset.inputs)
     setManualPredictions(null)
+    setPredictionError((current) => (current?.source === 'manual' ? null : current))
   }
 
   function resetManualInputs() {
     setSelectedPreset('')
     setManualInputs(DEFAULT_MANUAL_INPUTS)
     setManualPredictions(null)
+    setPredictionError((current) => (current?.source === 'manual' ? null : current))
   }
 
   const liveGames = games.filter((game) => game.state === 'in')
@@ -628,6 +641,9 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
               Auto-refresh every 30 s
             </label>
           </div>
+          {predictionError?.source === 'live' && (
+            <p className="live-predictions__error" role="alert">{predictionError.message}</p>
+          )}
           {currentGameState && possessionTeam && (
             <dl className="live-predictions__details">
               <div>
@@ -840,6 +856,10 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
             <small id="manual-home-spread-note">Move right to favor Home.</small>
           </div>
         </fieldset>
+
+        {predictionError?.source === 'manual' && (
+          <p className="live-predictions__error" role="alert">{predictionError.message}</p>
+        )}
 
         <div className="live-predictions__manual-actions">
           <button
