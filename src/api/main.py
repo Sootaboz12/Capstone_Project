@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import logging
 import re
 import sys
 from datetime import date
 from math import erf, sqrt
 from pathlib import Path
-from typing import Annotated, TypedDict
+from typing import Annotated, Literal, TypedDict
 
 import httpx
 import joblib
@@ -16,6 +17,7 @@ from nflreadpy.config import get_config, update_config
 from nflreadpy.utils_date import get_current_season
 from pydantic import BaseModel, Field, ValidationError, computed_field
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from tempfile import TemporaryDirectory
 
 
@@ -38,6 +40,7 @@ from api.delete_predictions import delete_prediction, clear_predictions
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
+logger = logging.getLogger(__name__)
 
 app.add_middleware(
     CORSMiddleware,
@@ -93,9 +96,46 @@ def baseline_predict(game_state : GameState):
 
     return {"baseline": result}
 
+class GameStatePayload(TypedDict):
+    game_seconds_remaining: int
+    half_seconds_remaining: int
+    down: int
+    ydstogo: int
+    yardline_100: int
+    score_differential: int
+    posteam_timeouts_remaining: int
+    defteam_timeouts_remaining: int
+    posteam_is_home: bool
+    posteam_spread: float
+
+
+def _try_save_prediction(
+    user_id: str,
+    game_state: GameStatePayload,
+    play_predictions: dict[str, float],
+    *,
+    prediction_type: Literal["manual", "live"],
+    home_team: str | None = None,
+    away_team: str | None = None,
+    game_id: str | None = None,
+) -> None:
+    try:
+        save_prediction(
+            user_id,
+            game_state,
+            play_predictions,
+            prediction_type=prediction_type,
+            home_team=home_team,
+            away_team=away_team,
+            game_id=game_id,
+        )
+    except (RuntimeError, SQLAlchemyError) as exc:
+        logger.warning("Skipping %s prediction save: %s", prediction_type, exc)
+
+
 @app.post("/predict")
 def predict(game_state : GameState, user_id: str | None = Depends(get_optional_user)):
-    game_dict = game_state.model_dump()
+    game_dict: GameStatePayload = game_state.model_dump()
         
     state = predict_wp_by_play(model, game_dict).to_dict()
         
@@ -108,8 +148,7 @@ def predict(game_state : GameState, user_id: str | None = Depends(get_optional_u
         
     if user_id is not None:
         print("Saving prediction...")
-        save_prediction(user_id, game_dict, result, prediction_type="manual")
-        print("Prediction saved!")
+        _try_save_prediction(user_id, game_dict, result, prediction_type="manual")
 
     return result
 
@@ -126,7 +165,7 @@ def predict_live_game(event_id: str, user_id: str | None = Depends(get_optional_
             detail="Invalid game ID. Please select a valid NFL game."
         )
 
-    game_dict = live_game["game_state"].model_dump()
+    game_dict: GameStatePayload = live_game["game_state"].model_dump()
     
     predictions = predict_wp_by_play(model, game_dict).to_dict()
 
@@ -139,10 +178,15 @@ def predict_live_game(event_id: str, user_id: str | None = Depends(get_optional_
 
     if user_id is not None:
         print("Saving live prediction...")
-
-        save_prediction(user_id, game_dict, result, prediction_type="live", home_team = live_game["home_team"], away_team = live_game["away_team"], game_id = event_id)
-
-        print("Prediction saved!")
+        _try_save_prediction(
+            user_id,
+            game_dict,
+            result,
+            prediction_type="live",
+            home_team=live_game["home_team"],
+            away_team=live_game["away_team"],
+            game_id=event_id,
+        )
 
     return {
         "game_state": game_dict,
