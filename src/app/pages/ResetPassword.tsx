@@ -2,7 +2,14 @@ import { useState, useEffect } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AccountConfirmation } from '../components/AccountLayout'
-import { isRecoverySession, recoveryUserId, setRecoveryUserId, supabase } from '../lib/supabase'
+import {
+    clearInitialRecoveryPending,
+    isInitialRecoveryPending,
+    isRecoverySession,
+    recoveryUserId,
+    setRecoveryUserId,
+    supabase,
+} from '../lib/supabase'
 
 export default function ResetPassword() {
     
@@ -20,7 +27,8 @@ export default function ResetPassword() {
         const hasErrorParam = hashParams.has('error') || searchParams.has('error')
         const expectingRecovery = !hasErrorParam && (
             hashParams.get('type') === 'recovery' ||
-            searchParams.has('code')
+            searchParams.has('code') ||
+            isInitialRecoveryPending()
         )
         let fallbackTimer: number | undefined
 
@@ -39,13 +47,15 @@ export default function ResetPassword() {
 
                 if (validRecovery) {
                     if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer)
+                    clearInitialRecoveryPending()
                     setReady(true)
                     setChecking(false)
                     return
                 }
 
-                if (event === 'INITIAL_SESSION' && !session && expectingRecovery) {
+                if (event === 'INITIAL_SESSION' && expectingRecovery) {
                     fallbackTimer = window.setTimeout(() => {
+                        clearInitialRecoveryPending()
                         setReady(false)
                         setChecking(false)
                     }, 4000)
@@ -53,6 +63,7 @@ export default function ResetPassword() {
                 }
 
                 if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer)
+                clearInitialRecoveryPending()
                 setReady(false)
                 setChecking(false)
             })

@@ -4,6 +4,22 @@ import type { Session } from '@supabase/supabase-js'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
+const initialHashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+const initialSearchParams = new URLSearchParams(window.location.search)
+let initialRecoveryPending = window.location.pathname === '/reset-password'
+    && !(initialHashParams.has('error') || initialSearchParams.has('error'))
+    && (
+        initialHashParams.get('type') === 'recovery' ||
+        initialSearchParams.has('code')
+    )
+
+export function isInitialRecoveryPending(): boolean {
+    return initialRecoveryPending
+}
+
+export function clearInitialRecoveryPending() {
+    initialRecoveryPending = false
+}
 
 export const supabase = createClient(
     supabaseUrl,
