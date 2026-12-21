@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react'
 import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from '../libs/supabase'
-import { AuthContext } from '../hooks/useAuth'
+import { supabase } from '../lib/supabase'
+import { AuthContext } from '../lib/useAuth'
 
 export default function AuthProvider({
     children

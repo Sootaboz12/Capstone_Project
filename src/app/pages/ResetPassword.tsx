@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AccountConfirmation } from '../components/AccountLayout'
-import { supabase, recoveryUserId } from '../libs/supabase'
+import { supabase, recoveryUserId } from '../lib/supabase'
 
 export default function ResetPassword() {
     

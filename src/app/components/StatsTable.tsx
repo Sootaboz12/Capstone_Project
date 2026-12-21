@@ -1,5 +1,5 @@
-import type { Team } from '../data/teams'
-import type { MatchupTeamStats } from '../libs/Predictions'
+import type { Team } from '../lib/teams'
+import type { MatchupTeamStats } from '../lib/predictions'
 
 interface StatsTableProps {
   teamA: Team

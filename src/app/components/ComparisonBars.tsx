@@ -1,4 +1,4 @@
-import type { Team } from '../data/teams'
+import type { Team } from '../lib/teams'
 
 export interface Metric {
   label: string

@@ -5,11 +5,9 @@ import { FilmCalls, FilmScore, FilmStage } from './FilmForecast'
 import {
   ballSpot, downDistance, isPredictionMap, possessionTeams, quarterLabel, teamName, yardLineLabel,
   type GameState, type GameTeams, type PredictionMap,
-} from '../data/filmRoom'
-import { fetchBaseline } from '../libs/useBaseline'
-import snapDot from '../app/assets/film-room/snap-dot.svg'
-import snapDotViewing from '../app/assets/film-room/snap-dot-viewing.svg'
-import { apiFetch } from '../libs/api'
+} from '../lib/filmRoom'
+import { fetchBaseline } from '../lib/useBaseline'
+import { apiFetch } from '../lib/api'
 
 
 interface PastGame extends GameTeams {
@@ -128,7 +126,9 @@ function ReplayBoard({ game, plays, picker }: { game: PastGame; plays: PastPlay[
               return (
                 <button key={snap.play_id} ref={active ? current : undefined} type="button"
                   aria-current={active ? 'step' : undefined} onClick={() => setIndex(position)}>
-                  <img src={active ? snapDotViewing : snapDot} alt="" />
+                  <svg aria-hidden="true" width="9" height="9" viewBox="0 0 9 9" fill="none">
+                    <circle cx="4.5" cy="4.5" r="4.5" fill={active ? '#D9F6AA' : '#77938A'} />
+                  </svg>
                   <span className="film-kicker">Snap {String(position + 1).padStart(2, '0')}</span>
                   {active && <span className="film-snaps__viewing">Viewing</span>}
                   <strong>{downDistance(snap.state)}</strong>

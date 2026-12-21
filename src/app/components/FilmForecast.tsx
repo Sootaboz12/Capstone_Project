@@ -1,10 +1,10 @@
 import { useId, useState } from 'react'
 import FilmField from './FilmField'
-import type { MoveFieldMarker } from './fieldDrag'
+import type { MoveFieldMarker } from '../lib/fieldDrag'
 import {
   downDistance, playCalls, playLabels, teamName,
   type FieldState, type GameTeams, type PlayCall, type PredictionMap,
-} from '../data/filmRoom'
+} from '../lib/filmRoom'
 
 function formatProbability(probability: number) {
   return `${(probability * 100).toFixed(1)}%`

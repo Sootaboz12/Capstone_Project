@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { teams, getTeam } from '../data/teams'
-import { getMatchupPrediction, type MatchupPrediction } from '../libs/Predictions'
-import ComparisonBars from './Comparisonbars'
+import { teams, getTeam } from '../lib/teams'
+import { getMatchupPrediction, type MatchupPrediction } from '../lib/predictions'
+import ComparisonBars from './ComparisonBars'
 import GameFlowChart from './GameFlowChart'
-import StatsTable from './Statstable'
-import TeamCrest from './Teamcrest'
-import WinDonut from './Windonut'
+import StatsTable from './StatsTable'
+import TeamCrest from './TeamCrest'
+import WinDonut from './WinDonut'
 
 function getCurrentSeason(): number {
   const now = new Date()

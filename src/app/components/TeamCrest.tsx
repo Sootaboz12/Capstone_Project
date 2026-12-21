@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { useState } from 'react'
-import { teamLogos, type Team } from '../data/teams'
+import { teamLogos, type Team } from '../lib/teams'
 
 interface TeamCrestProps {
   team: Team

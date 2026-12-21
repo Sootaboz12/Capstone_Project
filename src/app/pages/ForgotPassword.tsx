@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AccountConfirmation } from '../components/AccountLayout'
-import { supabase } from '../libs/supabase'
+import { supabase } from '../lib/supabase'
 
 export default function ForgotPassword() {
     const [email, setEmail] = useState('')

@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import FilmDirectionTrail from './FilmDirectionTrail'
-import { ballSpot, lineToGain, possessionTeams, yardLineLabel, type FieldState, type GameTeams } from '../data/filmRoom'
-import { fieldDragHandlers, type MoveFieldMarker } from './fieldDrag'
+import { ballSpot, lineToGain, possessionTeams, yardLineLabel, type FieldState, type GameTeams } from '../lib/filmRoom'
+import { fieldDragHandlers, type MoveFieldMarker } from '../lib/fieldDrag'
 
 interface FieldProps {
   game: GameTeams

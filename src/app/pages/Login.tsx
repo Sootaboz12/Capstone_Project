@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { supabase } from '../libs/supabase'
+import { supabase } from '../lib/supabase'
 
 export default function Login() {
     const [email, setEmail] = useState('')

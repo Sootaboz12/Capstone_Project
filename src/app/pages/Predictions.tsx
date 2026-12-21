@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { useAuth } from '../hooks/useAuth'
-import { exportPredictions } from '../libs/exportPredictions'
-import '../app/predictions.css'
-import { apiFetch } from '../libs/api'
+import { useAuth } from '../lib/useAuth'
+import { exportPredictions } from '../lib/exportPredictions'
+import './Predictions.css'
+import { apiFetch } from '../lib/api'
 
 
 export type Prediction = {

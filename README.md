@@ -11,7 +11,7 @@ FastAPI serves data, including NFL standings, to the React app.
 ```text
 src/
     api/       FastAPI service
-    app/       React entry point and shared styles
+    app/       React frontend (pages, components, lib)
     db/        NFL data preparation and PostgreSQL loading
     model/     Paired Python script and notebook for model experiments
 ```

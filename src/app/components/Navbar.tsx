@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { useAuth } from '../hooks/useAuth'
-import { supabase } from '../libs/supabase'
+import { useAuth } from '../lib/useAuth'
+import { supabase } from '../lib/supabase'
 
 const links = [
   { to: '/', label: 'Past games' },

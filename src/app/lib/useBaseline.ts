@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { GameState } from '../data/filmRoom'
+import type { GameState } from './filmRoom'
 import { apiFetch } from './api'
 
 export async function fetchBaseline(body: string, signal: AbortSignal): Promise<number | null> {

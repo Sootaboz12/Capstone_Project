@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import pickerChevron from '../app/assets/film-room/picker-chevron.svg'
 
 export function FilmGamePicker({ title, children }: { title: string; children: ReactNode }) {
   const headingId = useId()
@@ -47,7 +46,10 @@ export function FilmGamePickerPopover({ title, open, setOpen, disabled, children
       <button id={`${id}-trigger`} type="button" className="film-desk__browse" disabled={disabled}
         aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? id : undefined}
         onClick={() => setOpen(!open)}>
-        Change game <img src={pickerChevron} alt="" />
+        Change game{' '}
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <path d="M3 5L7 9L11 5" stroke="#D8F3AC" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
       {open && (
         <div id={id} className="film-picker film-picker--popover" role="dialog" aria-labelledby={`${id}-heading`}

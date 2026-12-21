@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import TeamCrest from '../components/Teamcrest'
-import { teams, type Team } from '../data/teams'
-import { apiFetch } from '../libs/api'
+import TeamCrest from '../components/TeamCrest'
+import { teams, type Team } from '../lib/teams'
+import { apiFetch } from '../lib/api'
 
 type ConferenceFilter = 'All' | 'AFC' | 'NFC'
 
