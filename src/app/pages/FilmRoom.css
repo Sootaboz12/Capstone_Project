@@ -311,7 +311,6 @@ body:has(.page--film) #root { max-width: none; }
   text-align: end;
   white-space: nowrap;
 }
-.film-call__change span { font-size: 14px; word-spacing: -.18em; }
 .film-call__change[data-negative] { color: #ffaea3; }
 
 @container (max-width: 960px) {

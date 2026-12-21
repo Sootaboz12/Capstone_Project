@@ -98,9 +98,9 @@ function FilmEvaluationBar({ game, possessionIsHome, baseline, headingId }: Game
 }
 
 function formatBaselineChange(probability: number, baseline: number) {
-  const change = Number(((probability - baseline) * 100).toFixed(1))
+  const change = Number(((probability - baseline) * 100).toFixed(2))
   const sign = change < 0 ? '−' : change > 0 ? '+' : ''
-  return { value: `${sign}${Math.abs(change).toFixed(1)}`, isNegative: change < 0 }
+  return { value: `${sign}${Math.abs(change).toFixed(2)}%`, isNegative: change < 0 }
 }
 
 export function FilmCalls({ down, context, predictions, baseline, snapId }: {
@@ -145,7 +145,7 @@ export function FilmCalls({ down, context, predictions, baseline, snapId }: {
                 <strong className="film-call__name">{playLabels[call]}</strong>
                 <span className="film-call__probability">{probability === undefined ? '—' : formatProbability(probability)}</span>
                 <span className="film-call__change" data-negative={change?.isNegative || undefined}>
-                  {change ? <>{change.value}<span>{' pp'}</span></> : '—'}
+                  {change ? change.value : '—'}
                 </span>
               </button>
             </li>
