@@ -161,15 +161,15 @@ def import_live_game(event_id: str) -> LiveGameStateResponse:
         print("Available keys:", result.keys())
         print("Returned data:", result)
 
-    except ValueError:
-        raise HTTPException(
-            status_code=404,
-            detail="Invalid game ID. Please select a valid NFL game.",
-        )
     except requests.RequestException as exc:
         raise HTTPException(
             status_code=502,
             detail="Could not load live game data from ESPN.",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Invalid game ID. Please select a valid NFL game.",
         ) from exc
 
     if result["state"] is None:
@@ -219,14 +219,16 @@ def get_live_games(include_all: bool = False) -> list[LiveGame]:
     try:
         response = httpx.get(ESPN_URL, timeout=10)
         response.raise_for_status()
-    except httpx.HTTPError as exc:
+        payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(
             status_code=502,
             detail="Could not load the live scoreboard.",
         ) from exc
 
+    events = payload.get("events", []) if isinstance(payload, dict) else []
     live_games: list[LiveGame] = []
-    for game in response.json().get("events", []):
+    for game in events:
         status = game["status"]
         game_state = status["type"]["state"]
         if game_state not in {"in", "pre", "post"}:
