@@ -1,16 +1,7 @@
-function Footer({ variant }: { variant: 'default' | 'film' }) {
+function Footer() {
   return (
     <footer className="footer">
-      {variant !== 'default' ? (
-        <p className="footer__fine">Model win probabilities · NFL play-by-play from nflverse</p>
-      ) : (
-        <>
-          <div className="footer__row">
-            <span className="footer__brand">NextPlay NFL<span aria-hidden="true">.</span></span>
-          </div>
-          <p className="footer__fine">Past game replay uses NFL play-by-play data from nflverse.</p>
-        </>
-      )}
+      <p className="footer__fine">Model win probabilities · NFL play-by-play from nflverse</p>
     </footer>
   )
 }

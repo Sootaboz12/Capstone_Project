@@ -22,8 +22,8 @@ function FieldHandles({ spot, target, top, bottom, xAt, yardAt, onMoveMarker }: 
 }) {
   const hitWidth = Math.max(12, Math.min(24, Math.abs(xAt(target, top) - xAt(spot, top))))
   const markers = [
-    { key: 'ball', yard: spot, gripY: top + (bottom - top) * .24 },
-    { key: 'first-down', yard: target, gripY: top + (bottom - top) * .7 },
+    { key: 'ball', yard: spot, gripY: top + (bottom - top) * .17 },
+    { key: 'first-down', yard: target, gripY: top + (bottom - top) * .935 },
   ] as const
 
   const drags = markers.map((marker) => ({
@@ -71,7 +71,7 @@ export default function FilmField({ game, state, onMoveMarker }: FieldProps) {
   const ballX = point(spot, 50)
   const targetX = point(target, 50)
   const goalX = point(100, 50)
-  const badgeX = Math.min(896, Math.max(106, point((spot + target) / 2, 146)))
+  const badgeX = Math.min(896, Math.max(106, point((spot + target) / 2, 134)))
   const targetText = target === 100 ? 'GOAL LINE' : `FIRST DOWN / ${targetLabel}`
   const yardLabels = yards.filter((yard) => yard > 0 && yard < 100 && yard % 10 === 0)
   const direction = attacksLeft ? -1 : 1
@@ -114,8 +114,8 @@ export default function FilmField({ game, state, onMoveMarker }: FieldProps) {
         {showGoalLine && <text className="film-field__label film-field__goal-label"
           x={goalX + direction * 9} y="24" textAnchor={attacksLeft ? 'end' : 'start'}>GOAL LINE</text>}
         <g className="film-field__distance-badge">
-          <text className="film-field__distance" x={badgeX} y="163" textAnchor="middle">{distance}</text>
-          <text className="film-field__label" x={badgeX} y="177" textAnchor="middle">YARDS TO GO</text>
+          <text className="film-field__distance" x={badgeX} y="146" textAnchor="middle">{distance}</text>
+          <text className="film-field__label" x={badgeX} y="160" textAnchor="middle">YARDS TO GO</text>
         </g>
         {yardLabels.map((yard) => (
           <text className="film-field__yard" key={yard} x={point(yard, 217)} y="217" textAnchor="middle">
