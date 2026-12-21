@@ -60,12 +60,15 @@ function useReplayRequest<T>(url: string, attempt: number, enabled = true): Requ
 }
 
 function PlayPrediction({ play, game }: { play: PastPlay; game: GameTeams }) {
+  const [attempt, setAttempt] = useState(0)
   const [forecast, setForecast] = useState<{
     play: PastPlay
+    attempt: number
     predictions: PredictionMap | null
     baseline: number | null
   }>()
-  const loading = forecast?.play !== play
+  const settled = forecast?.play === play && forecast.attempt === attempt
+  const loading = !settled
 
   useEffect(() => {
     if (!loading) return
@@ -80,18 +83,33 @@ function PlayPrediction({ play, game }: { play: PastPlay; game: GameTeams }) {
     }).then((data) => isPredictionMap(data) ? data : null).catch(() => null)
 
     void Promise.all([predictions, fetchBaseline(body, controller.signal)]).then(([predictions, baseline]) => {
-      if (!controller.signal.aborted) setForecast({ play, predictions, baseline })
+      if (!controller.signal.aborted) setForecast({ play, attempt, predictions, baseline })
     })
 
     return () => controller.abort()
-  }, [play, loading])
+  }, [play, attempt, loading])
 
-  const displayedPlay = forecast?.play ?? play
-  const { state } = displayedPlay
-  return <FilmCalls down={state.down}
-    context={{ game, possessionIsHome: state.posteam_is_home }}
-    predictions={forecast?.predictions ?? null} baseline={forecast?.baseline}
-    snapId={displayedPlay.play_id} />
+  const { state } = play
+  const predictions = settled ? forecast.predictions : null
+  const baseline = settled ? forecast.baseline : undefined
+  const failed = settled && forecast.predictions === null
+
+  return (
+    <>
+      <FilmCalls down={state.down}
+        context={{ game, possessionIsHome: state.posteam_is_home }}
+        predictions={predictions} baseline={baseline}
+        snapId={play.play_id} />
+      {failed && (
+        <div className="film-library__actions film-forecast-error">
+          <p role="alert">Could not load predictions for this snap.</p>
+          <button type="button" className="film-control" onClick={() => setAttempt((value) => value + 1)}>
+            Retry
+          </button>
+        </div>
+      )}
+    </>
+  )
 }
 
 function ReplayBoard({ game, plays, picker }: { game: PastGame; plays: PastPlay[]; picker: ReactNode }) {

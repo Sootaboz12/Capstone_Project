@@ -482,6 +482,15 @@ body:has(.page--film) #root { max-width: none; }
   gap: 8px 12px;
 }
 
+.film-forecast-error {
+  margin-top: 10px;
+}
+
+.film-forecast-error p {
+  color: #ffb09c;
+  font-size: 13px;
+}
+
 .film-control {
   width: fit-content;
   min-height: 36px;
