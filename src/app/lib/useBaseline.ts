@@ -23,7 +23,7 @@ export async function fetchBaseline(body: string, signal: AbortSignal): Promise<
   return null
 }
 
-export function useBaseline(state: Omit<GameState, 'half_seconds_remaining'> | null) {
+export function useBaseline(state: GameState | null) {
   const body = state === null ? null : JSON.stringify(state)
   const [result, setResult] = useState<{ body: string; probability: number | null }>()
 
