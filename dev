@@ -35,7 +35,7 @@ Sync uses the more recently modified version to update the pair. Sync before
 switching formats or committing; it does not merge competing edits to both files.
 Conversion and sync do not execute code. See README.md for setup and details.
 
-Set PODMAN_DEV_PORT to change the host port (default: 5173).
+Set PODMAN_DEV_PORT to change the Vite port (default: 5173; cannot be 8000).
 Development container: $container_name
 EOF
   exit 0
@@ -65,14 +65,23 @@ fi
 
 if [[ "${1:-}" == dev ]]; then
   shift
+  dev_port="${PODMAN_DEV_PORT:-5173}"
+  if [[ ! "$dev_port" =~ ^[1-9][0-9]*$ ]] || (( dev_port > 65535 )); then
+    printf 'PODMAN_DEV_PORT must be a valid port number (1-65535).\n' >&2
+    exit 1
+  fi
+  if (( dev_port == 8000 )); then
+    printf 'PODMAN_DEV_PORT cannot be 8000 (reserved for FastAPI inside the container).\n' >&2
+    exit 1
+  fi
   podman_args+=(
     --name "$container_name"
-    --publish "127.0.0.1:${PODMAN_DEV_PORT:-5173}:5173"
+    --publish "127.0.0.1:${dev_port}:${dev_port}"
   )
   set -- bash -c '
     uv run --locked uvicorn src.api.main:app --reload --reload-dir src --host 127.0.0.1 --port 8000 &
-    exec npm run dev -- --host 0.0.0.0 --port 5173 --strictPort "$@"
-  ' dev-servers "$@"
+    exec npm run dev -- --host 0.0.0.0 --port "$1" --strictPort "${@:2}"
+  ' dev-servers "$dev_port" "$@"
 
 elif [[ "${1:-}" == api ]]; then
   shift

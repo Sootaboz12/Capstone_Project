@@ -149,9 +149,9 @@ Press `Ctrl+C` to stop both servers.
 
 If the host port is busy, Podman requires an explicit alternative. For example,
 run `PODMAN_DEV_PORT=5174 ./dev dev` and open <http://localhost:5174>.
-Vite still prints its internal port 5173. Use the **host port** in your browser.
-FastAPI stays inside the container on port 8000. Open `/api/` on the same
-host port to check that the proxy returns `NFL Win Probability API is running`.
+FastAPI stays inside the container on port 8000 (so choose a port other than
+8000). Open `/api/` on the Vite port to check that the proxy returns
+`NFL Win Probability API is running`.
 
 Run `./dev` for an interactive Fish shell or `./dev --help` for command examples.
 
