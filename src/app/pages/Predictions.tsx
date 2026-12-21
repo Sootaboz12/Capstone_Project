@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/useAuth'
 import { exportPredictions } from '../lib/exportPredictions'
@@ -135,14 +135,20 @@ export default function Predictions() {
     const [currentPage, setCurrentPage] = useState(1)
 
     const [predictionsPerPage, setPredictionsPerPage] = useState(10)
+    const [fetchAttempt, setFetchAttempt] = useState(0)
+    const loadedKeyRef = useRef<string | null>(null)
     const accessToken = session?.access_token
+    const userId = user?.id
 
 
     // Retrieve saved predictions
 
     useEffect(() => {
 
-        if (!accessToken) return
+        if (!accessToken || !userId) return
+
+        const loadKey = `${userId}:${fetchAttempt}`
+        if (loadedKeyRef.current === loadKey) return
 
         const controller = new AbortController()
 
@@ -167,6 +173,7 @@ export default function Predictions() {
                 const data: Prediction[] = await response.json()
 
                 if (!controller.signal.aborted) {
+                    loadedKeyRef.current = loadKey
                     setPredictions(data)
                 }
 
@@ -185,7 +192,7 @@ export default function Predictions() {
 
         return () => controller.abort()
 
-    }, [accessToken])
+    }, [accessToken, userId, fetchAttempt])
 
 
     // Sort predictions
@@ -385,7 +392,16 @@ export default function Predictions() {
             )}
 
             {error && (
-                <p className="predictions-status prediction-error" role="alert">{error}</p>
+                <div className="predictions-status prediction-error film-library__actions" role="alert">
+                    <span>{error}</span>
+                    <button
+                        type="button"
+                        className="film-control"
+                        onClick={() => setFetchAttempt((attempt) => attempt + 1)}
+                    >
+                        Retry
+                    </button>
+                </div>
             )}
 
             {deleteError && (
