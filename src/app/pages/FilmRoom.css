@@ -343,7 +343,12 @@ body:has(.page--film) #root { max-width: none; }
     min-height: 0;
   }
 
-  .film-content > .film-compare { flex: none; }
+  .film-stage {
+    flex: 1 0 auto;
+  }
+
+  .film-content > .film-compare,
+  .film-content > .film-forecast-error { flex: none; }
 
   .film-field {
     margin-inline: -12px;
@@ -372,7 +377,7 @@ body:has(.page--film) #root { max-width: none; }
   }
 
   .film-stage {
-    flex: 0 1 clamp(348px, calc(100dvh - 284px), 495px);
+    flex: 1 1 0;
     min-height: 0;
   }
 
