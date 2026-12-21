@@ -29,7 +29,6 @@ if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
 from db.database import get_engine
-from model.old_predict import predict_wp_dictionary
 from model.get_live_state import get_live_state
 from model.predict_play import PLAY_TYPES, predict_wp_by_play, predict_wp_baseline
 from api.auth import get_optional_user
