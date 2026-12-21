@@ -35,8 +35,6 @@ interface LiveSituation {
   predictions?: PredictionMap
 }
 
-type ManualGameState = Omit<GameState, 'half_seconds_remaining'>
-
 interface ManualInputs {
   posteamIsHome: boolean
   down: number
@@ -210,10 +208,12 @@ function getPossessionTeam(game: LiveGame, state: GameState): LiveGameTeam {
   return state.posteam_is_home ? game.home_team : game.away_team
 }
 
-function getManualGameState(inputs: ManualInputs): ManualGameState {
+function getManualGameState(inputs: ManualInputs): GameState {
   const homeSpread = inputs.posteamIsHome ? inputs.homeSpread : -inputs.homeSpread
+  const halfQuartersRemaining = inputs.quarter <= 2 ? 2 - inputs.quarter : 4 - inputs.quarter
   return {
     game_seconds_remaining: (4 - inputs.quarter) * 900 + inputs.secondsRemaining,
+    half_seconds_remaining: halfQuartersRemaining * 900 + inputs.secondsRemaining,
     down: inputs.down,
     ydstogo: inputs.yardsToGo,
     yardline_100: 100 - inputs.ballPosition,
