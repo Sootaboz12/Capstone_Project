@@ -74,6 +74,10 @@ function formatGameState(
                 return "Opponent's goal line"
             }
 
+            if (yardline === 100) {
+                return 'Own goal line'
+            }
+
             if (yardline > 50) {
                 return `Own ${100 - yardline}-yard line`
             }
@@ -87,8 +91,13 @@ function formatGameState(
         case 'score_differential':
             return `${Number(value) > 0 ? '+' : ''}${value} points`
 
-        case 'posteam_spread':
-            return `${Number(value) > 0 ? '+' : ''}${value}`
+        case 'posteam_spread': {
+            const spread = Number(value)
+            if (spread === 0) return 'Even (PK)'
+            return spread > 0
+                ? `Favored by ${spread}`
+                : `Underdog by ${Math.abs(spread)}`
+        }
 
         case 'goal_to_go':
             return value ? 'Yes' : 'No'
@@ -110,13 +119,17 @@ function getPredictionTitle(prediction: Prediction): string {
         return 'Live prediction'
     }
 
-    const { down, ydstogo } = prediction.game_state
+    const { down, ydstogo, yardline_100 } = prediction.game_state
 
     if (typeof down !== 'number' || typeof ydstogo !== 'number') {
         return 'Manual prediction'
     }
 
-    return `Manual prediction — ${formatDown(down)} & ${ydstogo}`
+    const distance = typeof yardline_100 === 'number' && ydstogo >= yardline_100
+        ? 'Goal'
+        : String(ydstogo)
+
+    return `Manual prediction — ${formatDown(down)} & ${distance}`
 }
 
 
