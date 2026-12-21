@@ -15,7 +15,7 @@ import polars as pl
 from fastapi import FastAPI, HTTPException, Query, Depends
 from nflreadpy.config import get_config, update_config
 from nflreadpy.utils_date import get_current_season
-from pydantic import BaseModel, Field, ValidationError, computed_field
+from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from tempfile import TemporaryDirectory
@@ -67,6 +67,7 @@ ESPN_URL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboar
 class GameState(BaseModel):
 
     game_seconds_remaining: int = Field(ge = 0, le = 3600)
+    half_seconds_remaining: int | None = Field(default = None, ge = 0, le = 1800)
     down: int = Field(ge = 0, le = 4)
     ydstogo: int = Field(ge = 1)
     yardline_100: int = Field(ge = 0, le = 100)
@@ -76,13 +77,15 @@ class GameState(BaseModel):
     posteam_is_home: bool
     posteam_spread: float
     
-    @computed_field
-    @property
-    def half_seconds_remaining(self) -> int:
-        if self.game_seconds_remaining > 1800:
-            return self.game_seconds_remaining - 1800
+    @model_validator(mode="after")
+    def _fill_half_seconds_remaining(self) -> GameState:
+        if self.half_seconds_remaining is None:
+            if self.game_seconds_remaining > 1800:
+                self.half_seconds_remaining = self.game_seconds_remaining - 1800
+            else:
+                self.half_seconds_remaining = self.game_seconds_remaining
 
-        return self.game_seconds_remaining
+        return self
 
 @app.get("/")
 def root():
@@ -433,6 +436,7 @@ REPLAY_COLUMNS = [
     "play_type",
     "down",
     "game_seconds_remaining",
+    "half_seconds_remaining",
     "ydstogo",
     "yardline_100",
     "score_differential",
