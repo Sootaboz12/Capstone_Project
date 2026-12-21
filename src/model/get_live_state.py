@@ -1,9 +1,7 @@
-import numpy as np
 import pandas as pd
 import nflreadpy as nfl
 import json
 import requests
-import time
 
 
 ESPN_SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"

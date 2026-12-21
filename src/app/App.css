@@ -260,17 +260,6 @@ main {
   animation: fade-in 0.4s ease both;
 }
 
-.predictor__upset {
-  display: inline-block;
-  margin-bottom: 20px;
-  padding: 6px 16px;
-  border-radius: 999px;
-  background: rgba(217, 119, 87, 0.16);
-  color: var(--alert);
-  font-size: 13px;
-  font-weight: 600;
-}
-
 .predictor-results__grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -849,22 +838,6 @@ main {
 
   span {
     color: var(--accent);
-  }
-}
-
-.footer nav {
-  display: flex;
-  gap: 22px;
-  flex-wrap: wrap;
-
-  a {
-    font-size: 13.5px;
-    color: var(--text-dim);
-    text-decoration: none;
-
-    &:hover {
-      color: var(--accent);
-    }
   }
 }
 

@@ -52,13 +52,6 @@ export function teamName(abbreviation: string) {
   return findTeam(abbreviation)?.name ?? abbreviation
 }
 
-export function offenseName(game: GameTeams, state: FieldState) {
-  const [offense, defense] = possessionTeams(game, state)
-  const team = findTeam(offense)
-  if (!team) return offense
-  return team.city === findTeam(defense)?.city ? team.name : team.city
-}
-
 export function possessionTeams(game: GameTeams, state: FieldState): readonly [string, string] {
   return state.posteam_is_home ? [game.home_team, game.away_team] : [game.away_team, game.home_team]
 }

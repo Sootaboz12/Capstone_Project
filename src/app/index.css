@@ -111,11 +111,6 @@ a {
   border: 0;
 }
 
-.section {
-  padding: clamp(48px, 7vw, 88px) clamp(20px, 5vw, 48px);
-  border-top: 1px solid var(--line);
-}
-
 .section-kicker {
   font-family: var(--display);
   font-style: italic;
@@ -166,17 +161,6 @@ a {
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
-}
-
-.btn--ghost {
-  background: transparent;
-  border: 1px solid var(--line);
-  color: var(--text);
-}
-
-.btn--ghost:hover {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
