@@ -215,13 +215,16 @@ function PastGameChoices({ season, onSeason, week, onWeek, game, onGame, result,
   const games = result.status === 'success' ? result.data : []
   const weeks = [...new Set(games.map((entry) => entry.week))]
   const currentWeek = week !== undefined && weeks.includes(week) ? week : weeks[0]
+  const availableSeasons = season > latestSeason
+    ? Array.from({ length: season - 1999 + 1 }, (_, index) => season - index)
+    : seasons
 
   return (
     <>
       <div className="film-picker__filters">
         <label>
           <select aria-label="Season" value={season} onChange={(event) => onSeason(Number(event.target.value))}>
-            {seasons.map((year) => <option key={year} value={year}>{year} season</option>)}
+            {availableSeasons.map((year) => <option key={year} value={year}>{year} season</option>)}
           </select>
         </label>
         <label>
@@ -262,8 +265,14 @@ export default function PastGameReplay({ active }: { active: boolean }) {
   const [archiveWeek, setArchiveWeek] = useState<number>()
   const [selectedGame, setSelectedGame] = useState<PastGame>()
   const [browsing, setBrowsing] = useState(false)
+  const [prevActive, setPrevActive] = useState(active)
   const [latestAttempt, setLatestAttempt] = useState(0)
   const [archiveAttempt, setArchiveAttempt] = useState(0)
+
+  if (prevActive !== active) {
+    setPrevActive(active)
+    if (!active && browsing) setBrowsing(false)
+  }
   const latest = useReplayRequest<AvailableReplay | null>('/past_games/latest', latestAttempt, active && !browsing && !selectedGame)
   const defaultReplay = latest.status === 'success' ? latest.data : null
   const game = selectedGame ?? defaultReplay?.game
