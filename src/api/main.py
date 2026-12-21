@@ -11,6 +11,7 @@ import httpx
 import joblib
 import nflreadpy as nfl
 import polars as pl
+import requests
 from fastapi import FastAPI, HTTPException, Query, Depends
 from nflreadpy.config import get_config, update_config
 from nflreadpy.utils_date import get_current_season
@@ -113,18 +114,18 @@ def predict(game_state : GameState, user_id: str | None = Depends(get_optional_u
 
     return result
 
+class LiveGameStateResponse(TypedDict):
+    game_state: GameState
+    home_team: str | None
+    away_team: str | None
+    game_id: str
+
+
 # Live game input prediction on model in next_play_model
 @app.post("/games/{event_id}/predict")
 def predict_live_game(event_id: str, user_id: str | None = Depends(get_optional_user)):
 
-    try:
-        live_game = import_live_game(event_id)
-        
-    except ValueError:
-        raise HTTPException(
-            status_code=404,
-            detail="Invalid game ID. Please select a valid NFL game."
-        )
+    live_game = import_live_game(event_id)
 
     game_dict = live_game["game_state"].model_dump()
     
@@ -152,7 +153,7 @@ def predict_live_game(event_id: str, user_id: str | None = Depends(get_optional_
 
 # import live game state and turns it into game state model ready for model
 @app.get("/games/{event_id}/state")
-def import_live_game(event_id: str):
+def import_live_game(event_id: str) -> LiveGameStateResponse:
 
     try:
         result = get_live_state(event_id)
@@ -160,8 +161,16 @@ def import_live_game(event_id: str):
         print("Available keys:", result.keys())
         print("Returned data:", result)
 
-    except:
-        raise HTTPException(status_code=404, detail=str("Invalid game ID. Please select a valid NFL game."))
+    except ValueError:
+        raise HTTPException(
+            status_code=404,
+            detail="Invalid game ID. Please select a valid NFL game.",
+        )
+    except requests.RequestException as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not load live game data from ESPN.",
+        ) from exc
 
     if result["state"] is None:
         raise HTTPException(
@@ -169,9 +178,16 @@ def import_live_game(event_id: str):
             detail=result["problems"]
         )
 
-    
+    try:
+        validated_state = GameState.model_validate(result["state"])
+    except ValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="Current live game situation is incomplete.",
+        ) from exc
+
     return {
-        "game_state": GameState.model_validate(result["state"]),
+        "game_state": validated_state,
         "home_team": result["meta"]["home"],
         "away_team": result["meta"]["away"],
         "game_id": event_id
@@ -200,11 +216,17 @@ class LiveGame(BaseModel):
 # Return live games by default; include the full current scoreboard on request.
 @app.get("/live_games")
 def get_live_games(include_all: bool = False) -> list[LiveGame]:
-    response = httpx.get(ESPN_URL)
-    response.raise_for_status()
+    try:
+        response = httpx.get(ESPN_URL, timeout=10)
+        response.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not load the live scoreboard.",
+        ) from exc
 
     live_games: list[LiveGame] = []
-    for game in response.json()["events"]:
+    for game in response.json().get("events", []):
         status = game["status"]
         game_state = status["type"]["state"]
         if game_state not in {"in", "pre", "post"}:

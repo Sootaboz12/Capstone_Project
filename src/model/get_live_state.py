@@ -1,7 +1,51 @@
+from typing import TypedDict
+
 import pandas as pd
 import nflreadpy as nfl
 import json
 import requests
+
+
+class LiveStateDict(TypedDict):
+    game_seconds_remaining: int
+    half_seconds_remaining: int
+    down: int
+    ydstogo: int
+    yardline_100: int
+    score_differential: int
+    posteam_timeouts_remaining: int
+    defteam_timeouts_remaining: int
+    posteam_is_home: int
+    posteam_spread: float
+
+
+class LiveMetaDict(TypedDict, total=False):
+    game: str | None
+    status: str | None
+    game_state: str | None
+    home: str | None
+    away: str | None
+    home_score: int
+    away_score: int
+    possession_text: str | None
+    down_distance_text: str | None
+    spread_source: str
+    posteam: str | None
+
+
+class LiveStateResult(TypedDict):
+    state: LiveStateDict | None
+    meta: LiveMetaDict
+    problems: list[str]
+
+
+def _parse_score(value: object) -> int:
+    if value is None or value == "":
+        return 0
+    try:
+        return int(str(value))
+    except ValueError:
+        return 0
 
 
 ESPN_SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard"
@@ -11,7 +55,7 @@ ESPN_TO_NFLVERSE = {"WSH": "WAS", "LAR": "LA", "JAC": "JAX"}   # espn abbreviati
 _spread_cache = {} 
 
 # MAIN FUNCTION TO PARSE ESPN ENDPOINT FOR LIVE GAME STATE
-def get_live_state(event_id, home_spread=None):
+def get_live_state(event_id: str, home_spread: float | None = None) -> LiveStateResult:
     """fetch one game and map it to the model's dictionary keys.
     home_spread (optional) overrides the spread from the feed: pre-game spread, positive = home team favored.
     returns {"state": dict or None, "meta": dict, "problems": [str]}."""
@@ -21,14 +65,14 @@ def get_live_state(event_id, home_spread=None):
     sides = {c["homeAway"]: c for c in comp["competitors"]}
     home, away = sides["home"], sides["away"]
     sit = comp.get("situation") or {}
-    problems = []
+    problems: list[str] = []
 
-    meta = {
+    meta: LiveMetaDict = {
         "game": ev.get("shortName") or ev.get("name"),
         "status": status.get("type", {}).get("shortDetail"),
         "game_state": status.get("type", {}).get("state"),
         "home": home["team"].get("abbreviation"), "away": away["team"].get("abbreviation"),
-        "home_score": int(home.get("score", 0)), "away_score": int(away.get("score", 0)),
+        "home_score": _parse_score(home.get("score")), "away_score": _parse_score(away.get("score")),
         "possession_text": sit.get("possessionText"),
         "down_distance_text": sit.get("downDistanceText") or sit.get("shortDownDistanceText"),
     }
@@ -47,9 +91,14 @@ def get_live_state(event_id, home_spread=None):
         return {"state": None, "meta": meta, "problems": problems}
 
     down, dist = sit.get("down"), sit.get("distance")
-    if down not in (1, 2, 3, 4) or dist is None:
+    try:
+        parsed_dist = int(dist) if dist is not None else None
+    except (TypeError, ValueError):
+        parsed_dist = None
+    if down not in (1, 2, 3, 4) or parsed_dist is None or parsed_dist < 0:
         problems.append(f"no valid down/distance in the feed (down={down!r}, distance={dist!r}).")
         return {"state": None, "meta": meta, "problems": problems}
+    ydstogo = max(1, parsed_dist)
 
     yl = _yardline_100(sit.get("possessionText"), pos["team"].get("abbreviation"))
     if yl is None:
@@ -86,13 +135,13 @@ def get_live_state(event_id, home_spread=None):
     assert pos_to is not None
     assert def_to is not None
     
-    state = {
+    state: LiveStateDict = {
         "game_seconds_remaining": game_s,
         "half_seconds_remaining": half_s,
         "down": int(down),
-        "ydstogo": int(dist),
+        "ydstogo": ydstogo,
         "yardline_100": int(yl),
-        "score_differential": int(pos.get("score", 0)) - int(dfn.get("score", 0)),
+        "score_differential": _parse_score(pos.get("score")) - _parse_score(dfn.get("score")),
         "posteam_timeouts_remaining": int(pos_to),
         "defteam_timeouts_remaining": int(def_to),
         "posteam_is_home": 1 if pos is home else 0,
@@ -143,13 +192,14 @@ def _clock_seconds(status):
     except Exception:
         return 0.0
 
-def _time_remaining(period, clock):
+def _time_remaining(period: int | str, clock: float) -> tuple[int, int]:
     """returns (game_seconds_remaining, half_seconds_remaining). overtime uses the OT clock."""
-    period = int(period)
-    if period >= 5:
-        return clock, clock
-    game = (4 - period) * 900 + clock
-    half = ((2 - period) if period <= 2 else (4 - period)) * 900 + clock
+    period_num = int(period)
+    clock_seconds = max(0, int(round(clock)))
+    if period_num >= 5:
+        return min(clock_seconds, 3600), min(clock_seconds, 1800)
+    game = max(0, min(3600, (4 - period_num) * 900 + clock_seconds))
+    half = max(0, min(1800, ((2 - period_num) if period_num <= 2 else (4 - period_num)) * 900 + clock_seconds))
     return game, half
 
 def _yardline_100(possession_text, pos_abbr):
