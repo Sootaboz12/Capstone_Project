@@ -241,9 +241,17 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
   const [manualInputs, setManualInputs] = useState<ManualInputs>(DEFAULT_MANUAL_INPUTS)
   const [selectedPreset, setSelectedPreset] = useState('')
   const [pendingSource, setPendingSource] = useState<PredictionSource>()
+  const [prevMode, setPrevMode] = useState(mode)
   const predictionLoading = pendingSource !== undefined
   const predictionInFlight = useRef(false)
   const liveSituationRevision = useRef(0)
+  const refreshScoreboardRef = useRef<(() => Promise<void>) | null>(null)
+  const refreshGameStateRef = useRef<(() => Promise<void>) | null>(null)
+
+  if (prevMode !== mode) {
+    setPrevMode(mode)
+    if (mode !== 'live' && choosingGame) setChoosingGame(false)
+  }
 
   const selectedGame = games.find((game) => game.id === selectedGameId)
   const selectedEventId = selectedGame?.id ?? ''
@@ -303,15 +311,20 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
       }
     }
 
+    refreshScoreboardRef.current = refreshScoreboard
     void refreshScoreboard()
-    const timer = autoRefresh
-      ? window.setInterval(() => void refreshScoreboard(), REFRESH_MS)
-      : undefined
     return () => {
+      refreshScoreboardRef.current = null
       controller.abort()
-      if (timer !== undefined) window.clearInterval(timer)
     }
-  }, [autoRefresh, mode, scoreboardRefresh])
+  }, [mode, scoreboardRefresh])
+
+  useEffect(() => {
+    if (mode !== 'live' || !autoRefresh) return
+
+    const timer = window.setInterval(() => void refreshScoreboardRef.current?.(), REFRESH_MS)
+    return () => window.clearInterval(timer)
+  }, [autoRefresh, mode])
 
   useEffect(() => {
     if (mode !== 'live' || selectedGameState !== 'in' || !selectedEventId) return
@@ -352,15 +365,20 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
       }
     }
 
+    refreshGameStateRef.current = refreshGameState
     void refreshGameState()
-    const timer = autoRefresh
-      ? window.setInterval(() => void refreshGameState(), REFRESH_MS)
-      : undefined
     return () => {
+      refreshGameStateRef.current = null
       controller.abort()
-      if (timer !== undefined) window.clearInterval(timer)
     }
-  }, [autoRefresh, mode, selectedEventId, selectedGameState, stateRefresh])
+  }, [mode, selectedEventId, selectedGameState, stateRefresh])
+
+  useEffect(() => {
+    if (mode !== 'live' || !autoRefresh || selectedGameState !== 'in' || !selectedEventId) return
+
+    const timer = window.setInterval(() => void refreshGameStateRef.current?.(), REFRESH_MS)
+    return () => window.clearInterval(timer)
+  }, [autoRefresh, mode, selectedEventId, selectedGameState])
 
   if (mode === 'past') return null
 
@@ -407,6 +425,7 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
             predictions: payload.play_predictions,
           })
           setStateError(null)
+          void refreshScoreboardRef.current?.()
         }
       } else {
         if (!isPredictionMap(payload)) {
@@ -474,6 +493,8 @@ function LiveGamePredictions({ mode }: { mode: PredictionSource | 'past' }) {
     liveSituationRevision.current += 1
     setSelectedGameId(gameId)
     setLiveSituation(null)
+    setStateError(null)
+    setStateErrorGameId('')
   }
 
   function selectPreset(presetId: string) {
