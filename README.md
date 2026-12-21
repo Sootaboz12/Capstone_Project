@@ -104,13 +104,6 @@ NextPlay NFL offers three forecast modes.
 - **Manual input** lets you set up a game situation using the form or drag the
   ball and first-down markers on the field. Choose **Predict** to compare calls.
 
-The matchup predictor uses completed regular-season schedules from nflverse to
-compare each team's scoring, record, and home/away performance. Its projected
-win chances combine those scoring averages with the selected venue and the
-season's observed home-field advantage and scoring-margin variation; they are
-statistical estimates rather than predictions from the in-game win-probability
-model.
-
 ## Database
 
 Set `DATABASE_URL` in the `.env` file you created during development setup. Use
