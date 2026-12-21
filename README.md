@@ -1,7 +1,7 @@
 # NextPlay NFL: CSCI 499 Capstone Project
 
 NextPlay NFL estimates how play calling affects NFL win probability. Its
-gradient-boosted decision tree model trained on historical NFL play-by-play data, estimates the possession team's win
+gradient-boosted decision tree model trained on historical NFL play-by-play data estimates the possession team's win
 probability for each possible next play type. In the interactive web tool, the model can be called on live game data, historical games, or hypothetical game situations specified by user input. The project also includes NFL data
 preparation, a PostgreSQL loader, an earlier logistic regression experiment, and a report on model validation.
 FastAPI serves data, including NFL standings, to the React app.
