@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-import logging
+import os
 import re
 import sys
+import time
 from datetime import date
 from math import erf, sqrt
 from pathlib import Path
-from typing import Annotated, Literal, TypedDict
+from tempfile import NamedTemporaryFile
+from typing import Annotated, TypedDict
 
 import httpx
 import joblib
@@ -17,8 +19,6 @@ from nflreadpy.config import get_config, update_config
 from nflreadpy.utils_date import get_current_season
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
-from tempfile import TemporaryDirectory
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -444,45 +444,83 @@ REPLAY_COLUMNS = [
     "defteam_timeouts_remaining",
 ]
 
+CURRENT_SEASON_PBP_TTL_SECONDS = 3600
+
+
+def _replay_pbp_cache_path(season: int) -> Path:
+    return Path(get_config().cache_dir) / "replay_pbp" / f"play_by_play_{season}.parquet"
+
+
+def _is_cached_pbp_fresh(cache_path: Path, season: int) -> bool:
+    if not cache_path.is_file():
+        return False
+    stat = cache_path.stat()
+    if stat.st_size == 0:
+        return False
+    if season < get_current_season():
+        return True
+    ttl = min(int(get_config().cache_duration), CURRENT_SEASON_PBP_TTL_SECONDS)
+    return (time.time() - stat.st_mtime) < ttl
+
+
 def load_replay_pbp(
     season: int,
     *,
     allow_missing: bool = False
 ) -> pl.DataFrame | None:
 
+    cache_path = _replay_pbp_cache_path(season)
+    if _is_cached_pbp_fresh(cache_path, season):
+        try:
+            return pl.read_parquet(
+                cache_path,
+                columns=REPLAY_COLUMNS,
+                low_memory=True,
+            )
+        except (OSError, pl.exceptions.PolarsError):
+            cache_path.unlink(missing_ok=True)
+
     url = (
         "https://github.com/nflverse/nflverse-data/"
         f"releases/download/pbp/play_by_play_{season}.parquet"
     )
 
+    tmp_path: Path | None = None
     try:
-        with TemporaryDirectory() as directory:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        with httpx.stream(
+            "GET",
+            url,
+            follow_redirects=True,
+            timeout=60,
+        ) as response:
+            if allow_missing and response.status_code == 404:
+                return None
 
-            file_path = Path(directory) / f"pbp_{season}.parquet"
+            response.raise_for_status()
 
-            with httpx.stream(
-                "GET",
-                url,
-                follow_redirects=True,
-                timeout=60
-            ) as response:
+            with NamedTemporaryFile(
+                dir=cache_path.parent,
+                prefix=f".pbp_{season}_",
+                suffix=".parquet.tmp",
+                delete=False,
+            ) as tmp_file:
+                tmp_path = Path(tmp_file.name)
+                for chunk in response.iter_bytes():
+                    tmp_file.write(chunk)
 
-                if allow_missing and response.status_code == 404:
-                    return None
+        os.replace(tmp_path, cache_path)
+        tmp_path = None
 
-                response.raise_for_status()
-
-                with file_path.open("wb") as file:
-                    for chunk in response.iter_bytes():
-                        file.write(chunk)
-
-            return pl.read_parquet(
-                file_path,
-                columns=REPLAY_COLUMNS,
-                low_memory=True
-            )
+        return pl.read_parquet(
+            cache_path,
+            columns=REPLAY_COLUMNS,
+            low_memory=True,
+        )
 
     except (httpx.HTTPError, OSError, pl.exceptions.PolarsError) as exc:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=502,
             detail="Could not load NFL play-by-play data."
