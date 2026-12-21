@@ -110,12 +110,18 @@ export function FilmCalls({ down, context, predictions, baseline, snapId }: {
   baseline: number | null | undefined
   snapId?: number
 }) {
-  const [selection, setSelection] = useState<{ call: PlayCall; snapId?: number }>()
+  const [selection, setSelection] = useState<{
+    call: PlayCall
+    predictions: PredictionMap | null
+    snapId?: number
+  }>()
   const headingId = useId()
   const calls = down === undefined || down === 4 ? playCalls : playCalls.slice(0, 2)
   const bestProbability = Math.max(...calls.map((call) => predictions?.[call] ?? -Infinity))
   const bestCall = calls.find((call) => predictions?.[call] === bestProbability)
-  const chosenCall = selection?.snapId === snapId ? selection?.call : undefined
+  const chosenCall = selection && selection.snapId === snapId && selection.predictions === predictions
+    ? selection.call
+    : undefined
   const selectedCall = chosenCall && calls.includes(chosenCall) && predictions?.[chosenCall] !== undefined
     ? chosenCall : bestCall
 
@@ -134,7 +140,7 @@ export function FilmCalls({ down, context, predictions, baseline, snapId }: {
               <button type="button" className="film-call" data-best={call === bestCall || undefined}
                 aria-pressed={call === selectedCall}
                 aria-disabled={probability === undefined} onClick={() => {
-                  if (probability !== undefined) setSelection({ call, snapId })
+                  if (probability !== undefined) setSelection({ call, predictions, snapId })
                 }}>
                 <strong className="film-call__name">{playLabels[call]}</strong>
                 <span className="film-call__probability">{probability === undefined ? '—' : formatProbability(probability)}</span>
