@@ -2,7 +2,7 @@ import nflreadpy as nfl
 import polars as pl
 
 # streak function to increment/decrement and set streak back to 1 / -1
-def update_streak(streaks, team, won):
+def update_streak(streaks: dict[str, int], team: str, won: bool) -> None:
     
     current = streaks.get(team, 0)
     
@@ -12,13 +12,9 @@ def update_streak(streaks, team, won):
         streaks[team] = min(current, 0) - 1
     
 
-def update_standings():
-    streaks = {}
+def build_standings(sch: pl.DataFrame, teams: pl.DataFrame) -> pl.DataFrame:
+    streaks: dict[str, int] = {}
 
-    season = nfl.get_current_season()
-    sch = nfl.load_schedules(season)
-    teams = nfl.load_teams()
-    
     sch = sch.filter(
         (pl.col("game_type") == "REG")
         & pl.col("home_score").is_not_null()
@@ -70,13 +66,13 @@ def update_standings():
     home_records = home.group_by("team").agg(
         pl.sum("wins").alias("home_wins"),
         pl.sum("losses").alias("home_losses"),
-        #pl.sum("ties").alias("home_ties")
+        pl.sum("ties").alias("home_ties"),
     )
     
     away_records = away.group_by("team").agg(
         pl.sum("wins").alias("away_wins"),
         pl.sum("losses").alias("away_losses"),
-        #pl.sum("ties").alias("away_ties")
+        pl.sum("ties").alias("away_ties"),
     )
 
     standings = (
@@ -92,9 +88,20 @@ def update_standings():
         )
     )
     
-    standings = (standings
-    .join(home_records, on="team", how="left")
-    .join(away_records, on="team", how="left")
+    standings = (
+        standings
+        .join(home_records, on="team", how="left")
+        .join(away_records, on="team", how="left")
+        .with_columns(
+            pl.col(
+                "home_wins",
+                "home_losses",
+                "home_ties",
+                "away_wins",
+                "away_losses",
+                "away_ties",
+            ).fill_null(0)
+        )
     )
     
     standings = standings.with_columns(
@@ -106,19 +113,43 @@ def update_standings():
     )
     
     standings = standings.with_columns(
-        pl.format(
-            "{}-{}",
-            pl.col("home_wins"),
-            pl.col("home_losses")
-        ).alias("home_record")
+        pl.when(pl.col("home_ties") > 0)
+        .then(
+            pl.format(
+                "{}-{}-{}",
+                pl.col("home_wins"),
+                pl.col("home_losses"),
+                pl.col("home_ties"),
+            )
+        )
+        .otherwise(
+            pl.format(
+                "{}-{}",
+                pl.col("home_wins"),
+                pl.col("home_losses"),
+            )
+        )
+        .alias("home_record")
     )
     
     standings = standings.with_columns(
-        pl.format(
-            "{}-{}",
-            pl.col("away_wins"),
-            pl.col("away_losses"),
-        ).alias("away_record")
+        pl.when(pl.col("away_ties") > 0)
+        .then(
+            pl.format(
+                "{}-{}-{}",
+                pl.col("away_wins"),
+                pl.col("away_losses"),
+                pl.col("away_ties"),
+            )
+        )
+        .otherwise(
+            pl.format(
+                "{}-{}",
+                pl.col("away_wins"),
+                pl.col("away_losses"),
+            )
+        )
+        .alias("away_record")
     )
     standings = standings.join(
         teams.select([
@@ -152,8 +183,10 @@ def update_standings():
             "winning_percent",
             "home_wins",
             "home_losses",
+            "home_ties",
             "away_wins",
-            "away_losses"
+            "away_losses",
+            "away_ties",
         )
     )
     standings = standings.with_columns(
@@ -175,6 +208,13 @@ def update_standings():
     pl.Config.set_tbl_rows(-1)
     print(standings.head(32))
     return standings
+
+
+def update_standings() -> pl.DataFrame:
+    season = nfl.get_current_season()
+    sch = nfl.load_schedules(season)
+    teams = nfl.load_teams()
+    return build_standings(sch, teams)
 
 if __name__ == "__main__":
     update_standings()
